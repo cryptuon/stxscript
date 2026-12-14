@@ -11,6 +11,8 @@ Experimental TypeScript-style transpiler that emits Clarity smart contracts for 
 
 Write contracts with familiar syntax (static types, decorators) and get readable Clarity output. StxScript is experimental: it covers a subset of Clarity, and some supported-looking constructs still generate Clarity that will not deploy. Always run `clarinet check` on the output. See [Limitations & coverage](#limitations--coverage).
 
+**Token:** none. This project has no token, and none is planned. The token template is for your own contracts.
+
 ## Why this matters in 2026
 
 Bitcoin is becoming a settlement layer for real applications, and Stacks is the L2 that gives Bitcoin an expressive, decidable smart-contract language: Clarity. As Bitcoin DeFi, RWA settlement, and Bitcoin-secured L2s grow, the bottleneck is people who can write Clarity. Clarity is deliberately Lisp-like and interpreted-on-chain for safety and decidability — powerful, but unfamiliar to the millions of developers who already write TypeScript.
