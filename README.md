@@ -3,13 +3,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![Version](https://img.shields.io/badge/version-0.3.0-green.svg)](https://github.com/cryptuon/stxscript)
-[![Tests](https://img.shields.io/badge/tests-146%20passing-brightgreen.svg)](https://github.com/cryptuon/stxscript)
+[![CI](https://github.com/cryptuon/stxscript/actions/workflows/ci.yml/badge.svg)](https://github.com/cryptuon/stxscript/actions/workflows/ci.yml)
 
-**[🌐 Site](https://stxscript.cryptuon.com/) · [📚 Docs](https://docs.cryptuon.com/stxscript/) · [📦 PyPI package](https://pypi.org/project/stxscript/) · [🔬 Cryptuon Research](https://github.com/cryptuon)**
+**[🌐 Site](https://stxscript.cryptuon.com/) · [📚 Docs](https://docs.cryptuon.com/stxscript/) · [🔬 Cryptuon Research](https://github.com/cryptuon)**
 
-A TypeScript-inspired transpiler for writing Clarity smart contracts on the Stacks blockchain.
+Experimental TypeScript-style transpiler that emits Clarity smart contracts for Stacks, the Bitcoin L2.
 
-Write contracts with familiar syntax — static types, decorators, and match expressions. Get valid, audit-ready Clarity output.
+Write contracts with familiar syntax (static types, decorators) and get readable Clarity output. StxScript is experimental: it covers a subset of Clarity, and some supported-looking constructs still generate Clarity that will not deploy. Always run `clarinet check` on the output. See [Limitations & coverage](#limitations--coverage).
 
 ## Why this matters in 2026
 
@@ -24,8 +24,8 @@ StxScript is a **chain-abstraction / developer-tooling** layer for that gap. It 
 ## Quick Start
 
 ```bash
-# Install
-pip install stxscript
+# Install from GitHub (not yet published to PyPI)
+pip install git+https://github.com/cryptuon/stxscript.git
 
 # Transpile a contract
 stxscript build contract.stx contract.clar
@@ -41,62 +41,60 @@ StxScript provides a multi-stage transpilation pipeline:
 1. **Parsing** - Lark-based LALR grammar
 2. **AST Generation** - Typed abstract syntax tree
 3. **Semantic Analysis** - Type checking, scope validation, trait compliance
-4. **Code Generation** - Optimized Clarity output
+4. **Code Generation** - Clarity output
 
 ### Language Example
 
 **StxScript input:**
 ```typescript
-const TOKEN_NAME: string = "MyToken";
 const MAX_SUPPLY: uint = 1000000u;
 
-let total_supply: uint = 0u;
 map balances<principal, uint>;
 
-@public
-function mint(amount: uint): Response<bool, uint> {
-    if (total_supply + amount > MAX_SUPPLY) {
-        return err(1u);
-    }
-    total_supply = total_supply + amount;
-    return ok(true);
+@readonly
+function balanceOf(account: principal): uint {
+    return balances.get(account) ?? 0u;
 }
 
-@readonly
-function get_balance(account: principal): uint {
-    match balances.get(account) {
-        some(balance) => balance,
-        none => 0u
+@public
+function setBalance(account: principal, amount: uint): Response<bool, uint> {
+    if (amount > MAX_SUPPLY) {
+        return err(1u);
+    } else {
+        balances.set(account, amount);
+        return ok(true);
     }
 }
 ```
 
-**Clarity output:**
+**Clarity output** (actual output of `stxscript build` at v0.3.0):
 ```lisp
-(define-constant TOKEN_NAME u"MyToken")
 (define-constant MAX_SUPPLY u1000000)
-(define-data-var total_supply uint u0)
+
 (define-map balances principal uint)
 
-(define-public (mint (amount uint))
-  (if (> (+ (var-get total_supply) amount) MAX_SUPPLY)
+(define-read-only (balance-of (account principal))
+  (default-to u0 (map-get? balances account)))
+
+(define-public (set-balance (account principal) (amount uint))
+  (if (> amount MAX_SUPPLY)
     (err u1)
     (begin
-      (var-set total_supply (+ (var-get total_supply) amount))
-      (ok true))))
-
-(define-read-only (get-balance (account principal))
-  (default-to u0 (map-get? balances account)))
+    (map-set balances account amount)
+    (ok true)
+    )))
 ```
 
 ## Language Features
 
-- **Variables and constants** with `let` and `const`
+Parsed by the grammar today. Items marked *(in progress)* parse but do not yet generate valid Clarity; see [Limitations & coverage](#limitations--coverage).
+
+- **Variables and constants** with `let` and `const` (reading a top-level `let` does not yet emit `var-get`: *in progress*)
 - **Functions** with `@public`, `@readonly` decorators
 - **Type system** - int, uint, bool, string, principal, buffer, Optional, Response, List, Map, tuples
-- **Type aliases and generics** - `type Amount = uint;`, `function identity<T>(x: T): T`
-- **Control flow** - if/else, match expressions, for loops, while loops
-- **Lambda expressions** - `(x: uint) => x * 2u`
+- **Type aliases** - `type Amount = uint;` (generics parse but are lowered to `int`: *in progress*)
+- **Control flow** - if/else; match, for and while *(in progress)*
+- **Lambda expressions** *(planned; not accepted by the parser yet)*
 - **Traits and interfaces** - trait definitions and `@implements` contracts
 - **Maps** - declaration and get/set/delete operations
 - **Error handling** - Response types, unwrap (`!`), default (`??`), `try!`
@@ -167,10 +165,17 @@ stxscript-lsp
 
 StxScript compiles a growing subset of Clarity. Being specific about what it does *not* do yet is part of keeping the generated output audit-ready:
 
-- **Clarity feature coverage is partial.** Common contract patterns (tokens, NFTs, DeFi primitives, traits, maps, Response/Optional handling) are supported. Newer or niche Clarity built-ins may not have a StxScript surface yet — you drop down to hand-written Clarity for those.
-- **Output review is on you.** The transpiler emits readable Clarity, but StxScript does not replace an audit. Treat the generated `.clar` as the source of truth you review and test.
+- **Clarity feature coverage is partial.** Constants, maps (`get`/`set`/`delete`), read-only/public/private functions, if/else with returns on both branches, Response/Optional helpers, traits and bitwise operators generate the Clarity you would expect.
+- **Known invalid output (in progress).** These parse but currently produce Clarity that `clarinet check` rejects or that means something different:
+  - reading a top-level `let` variable emits the bare name instead of `(var-get ...)`;
+  - `let`/`const` inside a function emit `define-data-var` / `define-constant` instead of a `let` binding;
+  - an `if` without `else` followed by more statements does not return early (Clarity has no early return; this needs `asserts!`);
+  - `for`/`while` lower to `fold` over an inline `lambda`, which Clarity does not have;
+  - `match` keeps only the subject and drops the arms;
+  - generic type parameters are lowered to `int`.
+- **No Stacks built-ins yet.** `tx-sender`, `block-height`/`stacks-block-height`, `stx-transfer?` and similar are not exposed, so most real token contracts still need hand-written Clarity. No Clarity version is targeted explicitly; built-ins added in Clarity 4 (epoch 3.3, November 2025) and later are not covered.
+- **Output review is on you.** StxScript does not replace an audit. Treat the generated `.clar` as the source of truth, and run `clarinet check` and your tests on it.
 - **Not a formal verifier.** StxScript performs static type checking and linting; it does not prove functional correctness.
-- **Loop constructs are bounded.** `for`/`while` compile to bounded `fold`, matching Clarity's decidability model — unbounded iteration is intentionally impossible.
 
 For the current coverage matrix, milestones, and production-readiness plan, see **[ROADMAP.md](ROADMAP.md)**.
 
@@ -183,14 +188,14 @@ Full documentation is available in the `documentation/` directory, built with mk
 cd documentation && mkdocs serve
 ```
 
-- [Getting Started](documentation/docs/getting-started.md) - Installation and first contract
-- [Language Guide](documentation/docs/language-guide.md) - Complete language reference
-- [CLI Reference](documentation/docs/cli-reference.md) - All CLI commands
-- [Examples](documentation/docs/examples.md) - Real-world contract examples
-- [Testing](documentation/docs/testing.md) - Contract testing framework
-- [API Reference](documentation/docs/api-reference.md) - Python API
-- [IDE Setup](documentation/docs/ide-setup.md) - VS Code extension and LSP
-- [Contributing](documentation/docs/contributing.md) - How to contribute
+- [Getting Started](documentation/docs/guide/getting-started.md) - Installation and first contract
+- [Language Overview](documentation/docs/language/overview.md) - Language reference
+- [CLI Reference](documentation/docs/reference/cli.md) - All CLI commands
+- [Examples](documentation/docs/examples.md) - Contract examples
+- [Testing](documentation/docs/tooling/testing.md) - Contract testing framework
+- [API Reference](documentation/docs/reference/api.md) - Python API
+- [IDE Setup](documentation/docs/tooling/ide-setup.md) - VS Code extension and LSP
+- [Contributing](CONTRIBUTING.md) - How to contribute
 
 ## Development
 

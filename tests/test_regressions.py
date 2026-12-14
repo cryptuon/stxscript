@@ -71,5 +71,47 @@ class TestNoOnDiskParserCache(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(package_dir, ".parser_cache")))
 
 
+README_EXAMPLE = """const MAX_SUPPLY: uint = 1000000u;
+
+map balances<principal, uint>;
+
+@readonly
+function balanceOf(account: principal): uint {
+    return balances.get(account) ?? 0u;
+}
+
+@public
+function setBalance(account: principal, amount: uint): Response<bool, uint> {
+    if (amount > MAX_SUPPLY) {
+        return err(1u);
+    } else {
+        balances.set(account, amount);
+        return ok(true);
+    }
+}"""
+
+README_EXAMPLE_CLARITY = """(define-constant MAX_SUPPLY u1000000)
+
+(define-map balances principal uint)
+
+(define-read-only (balance-of (account principal))
+  (default-to u0 (map-get? balances account)))
+
+(define-public (set-balance (account principal) (amount uint))
+  (if (> amount MAX_SUPPLY)
+    (err u1)
+    (begin
+    (map-set balances account amount)
+    (ok true)
+    )))"""
+
+
+class TestReadmeExample(unittest.TestCase):
+    def test_readme_example_output_is_unchanged(self):
+        """The README shows this exact output; update both together."""
+        result = StxScriptTranspiler().transpile(README_EXAMPLE)
+        self.assertEqual(result.strip(), README_EXAMPLE_CLARITY)
+
+
 if __name__ == "__main__":
     unittest.main()

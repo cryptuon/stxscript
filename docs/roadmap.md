@@ -4,7 +4,7 @@ This document outlines the development history and current status of StxScript.
 
 ## Current Status (v0.3.0 - Production Ready)
 
-**All major phases complete!** StxScript is now a production-ready transpiler with full ecosystem tooling.
+The development phases below are complete as tooling, but the generated Clarity is not yet valid for every construct (see the Limitations section of the README). StxScript is experimental, not production-ready.
 
 ### Completed Features
 

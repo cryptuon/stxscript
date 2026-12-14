@@ -9,10 +9,10 @@ This guide will help you install StxScript and create your first smart contract.
 
 ## Installation
 
-### From PyPI
+### From GitHub (not yet published to PyPI)
 
 ```bash
-pip install stxscript
+pip install git+https://github.com/cryptuon/stxscript.git
 ```
 
 ### From Source (Development)

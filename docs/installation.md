@@ -9,10 +9,10 @@ This guide will help you install StxScript and get your development environment 
 
 ## Installation Methods
 
-### Method 1: Install from PyPI (Recommended)
+### Method 1: Install from GitHub (not yet published to PyPI)
 
 ```bash
-pip install stxscript
+pip install git+https://github.com/cryptuon/stxscript.git
 ```
 
 This installs the latest stable release of StxScript from the Python Package Index.

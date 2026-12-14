@@ -7,7 +7,7 @@ The StxScript command-line interface provides comprehensive tools for transpilin
 The CLI is automatically available after installing StxScript:
 
 ```bash
-pip install stxscript
+pip install git+https://github.com/cryptuon/stxscript.git
 ```
 
 ## Quick Reference
@@ -291,7 +291,7 @@ jobs:
         python-version: '3.10'
 
     - name: Install StxScript
-      run: pip install stxscript
+      run: pip install git+https://github.com/cryptuon/stxscript.git
 
     - name: Check syntax
       run: stxscript check src/

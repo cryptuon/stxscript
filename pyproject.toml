@@ -1,14 +1,14 @@
 [project]
 name = "stxscript"
 version = "0.3.0"
-description = "TypeScript-inspired transpiler that emits Clarity smart contracts for Stacks."
+description = "Experimental TypeScript-style transpiler that emits Clarity smart contracts for Stacks, the Bitcoin L2."
 authors = [{ name = "Cryptuon Research", email = "contact@cryptuon.com" }]
 license = { text = "MIT" }
 readme = "README.md"
 requires-python = ">=3.10"
 keywords = ["stacks", "clarity", "transpiler", "smart-contracts", "blockchain", "typescript"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",

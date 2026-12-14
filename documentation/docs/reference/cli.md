@@ -5,7 +5,7 @@ Complete reference for StxScript command-line tools.
 ## Installation
 
 ```bash
-pip install stxscript
+pip install git+https://github.com/cryptuon/stxscript.git
 ```
 
 ## Commands Overview

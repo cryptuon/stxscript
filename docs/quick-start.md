@@ -5,7 +5,7 @@ Get up and running with StxScript in 5 minutes!
 ## Installation
 
 ```bash
-pip install stxscript
+pip install git+https://github.com/cryptuon/stxscript.git
 ```
 
 ## Your First Contract

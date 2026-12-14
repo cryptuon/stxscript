@@ -25,7 +25,7 @@ uv venv && uv pip install -e ".[dev]"
 ### Running Tests
 
 ```bash
-# All tests (146 tests)
+# All tests
 uv run python -m pytest tests/
 
 # With coverage

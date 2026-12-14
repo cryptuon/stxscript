@@ -2,7 +2,7 @@
 
 A TypeScript-inspired transpiler for Clarity smart contracts on the Stacks blockchain.
 
-Write contracts with familiar syntax. Get valid, optimized Clarity output.
+Write contracts with familiar syntax and get readable Clarity output. Coverage is partial: always run `clarinet check` on the result.
 
 ## Quick Example
 
@@ -53,7 +53,7 @@ function get_balance(account: principal): uint {
 ## Getting Started
 
 ```bash
-pip install stxscript
+pip install git+https://github.com/cryptuon/stxscript.git
 stxscript new my-token --template token
 cd my-token
 stxscript build src/main.stx build/main.clar

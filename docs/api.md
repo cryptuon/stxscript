@@ -14,7 +14,7 @@ StxScript provides a Python API for programmatic transpilation, testing, and pac
 ## Installation
 
 ```bash
-pip install stxscript
+pip install git+https://github.com/cryptuon/stxscript.git
 ```
 
 ## Basic Usage

@@ -1,6 +1,6 @@
 # StxScript Documentation
 
-Welcome to the StxScript documentation! StxScript is a TypeScript-inspired transpiler for Stacks blockchain smart contracts, now production-ready at version 0.3.0.
+Welcome to the StxScript documentation! StxScript is a TypeScript-inspired transpiler for Stacks blockchain smart contracts. Version 0.3.0 is experimental: check generated Clarity with `clarinet check` before deploying.
 
 ## Documentation Index
 

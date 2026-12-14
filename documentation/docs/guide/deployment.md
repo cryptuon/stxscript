@@ -4,7 +4,7 @@ Integrating StxScript into your build pipeline and deploying contracts.
 
 ## Production Builds
 
-Build optimized Clarity output:
+Build Clarity output:
 
 ```bash
 stxscript build src/ build/
@@ -85,7 +85,7 @@ jobs:
         python-version: '3.10'
 
     - name: Install StxScript
-      run: pip install stxscript
+      run: pip install git+https://github.com/cryptuon/stxscript.git
 
     - name: Check syntax
       run: stxscript check src/
@@ -125,7 +125,7 @@ jobs:
         cache: 'pip'
 
     - name: Install StxScript
-      run: pip install stxscript
+      run: pip install git+https://github.com/cryptuon/stxscript.git
 
     - name: Quality checks
       run: |

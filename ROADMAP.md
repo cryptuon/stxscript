@@ -1,6 +1,6 @@
 # StxScript Roadmap
 
-StxScript is a TypeScript-inspired transpiler that emits audit-ready Clarity for the Stacks blockchain. This document sets out the vision, the milestones, and — most importantly — the **cheapest path to production** for a project of this kind.
+StxScript is an experimental TypeScript-inspired transpiler that emits Clarity for the Stacks blockchain; the goal is output that is valid and audit-ready, and it is not there yet for every construct (see the README's Limitations). This document sets out the vision, the milestones, and — most importantly — the **cheapest path to production** for a project of this kind.
 
 > For the completed development history (phases 1–10, v0.3.0), see [`docs/roadmap.md`](docs/roadmap.md). This file is forward-looking and market-oriented.
 
@@ -22,13 +22,13 @@ Design commitments:
 
 ### What "production" means here
 
-1. A **published package** developers can install in one command (PyPI is already the primary target; an npm wrapper widens reach to the JS ecosystem StxScript serves).
+1. A **published package** developers can install in one command (PyPI is the intended target but nothing is published yet; an npm wrapper would widen reach to the JS ecosystem StxScript serves).
 2. A **working testnet → mainnet flow**: transpile → `clarinet check` → deploy to Stacks testnet → deploy to mainnet, documented end to end.
 3. Output that **an auditor can review as-is**.
 
 ### Cheapest path (do these, in order)
 
-1. **Publish the package.** `stxscript` targets [PyPI](https://pypi.org/project/stxscript/); keep releases current and versioned. Cost: near zero — it's packaging, not hosting.
+1. **Publish the package.** `stxscript` is not on PyPI yet; add a trusted-publishing release workflow and keep releases versioned. Cost: near zero — it's packaging, not hosting.
 2. **Target Stacks directly, lean on existing tooling.** Emit Clarity that flows straight into Clarinet and the standard Stacks deploy path. Do not build a runtime, a chain, or hosted infra — the "backend" is Bitcoin/Stacks, which already exists.
 3. **Ship the trust artifacts** (below). For a transpiler, credibility *is* the product; these cost engineering time, not money.
 
@@ -42,7 +42,7 @@ These are the concrete artifacts that make the transpiler trustworthy enough for
 |----------|-------------------------|--------|
 | **Clarity feature-coverage matrix** | Users must know exactly which Clarity constructs are supported vs. where to hand-write | Partial — publish an explicit matrix |
 | **Output-equivalence / audit review** | Generated Clarity must be provably behavior-equivalent to intent and readable by auditors | Ongoing — needs documented review of generated patterns |
-| **Test suite** | Regression safety for the transpiler itself | 146 tests passing; expand to golden-file output tests |
+| **Test suite** | Regression safety for the transpiler itself | ~150 unit tests, mostly substring checks; no test yet runs `clarinet check` on generated output |
 | **Documentation** | Getting-started, language guide, testnet→mainnet deploy walkthrough | Present; add explicit deploy path |
 | **Versioning** | Semantic versioning so downstream contracts pin a known compiler | In place (0.3.0); formalize SemVer + changelog |
 
