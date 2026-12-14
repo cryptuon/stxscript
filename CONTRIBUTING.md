@@ -4,7 +4,16 @@ Thank you for your interest in contributing to StxScript. This document provides
 
 ## Code of Conduct
 
-This project adheres to the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code.
+This project follows the [Cryptuon Code of Conduct](https://github.com/cryptuon/.github/blob/main/CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code.
+
+## Pick an issue
+
+- All open work is on the public roadmap board: https://github.com/orgs/cryptuon/projects/1
+- Labels: [`good first issue`](https://github.com/cryptuon/stxscript/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) marks small, self-contained items; [`help wanted`](https://github.com/cryptuon/stxscript/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) marks work the maintainers would welcome; [`agent-ready`](https://github.com/cryptuon/stxscript/issues?q=is%3Aissue+is%3Aopen+label%3Aagent-ready) marks issues that name the files involved and have "Done when" criteria, suitable for a coding agent.
+- Comment on an issue to claim it before you start, keep each PR to one issue, and link it with `Fixes #N`.
+- [`AGENTS.md`](AGENTS.md) lists the exact commands CI runs and the source layout.
+- The organisation-wide guide is at https://github.com/cryptuon/.github/blob/main/CONTRIBUTING.md.
+- Questions are welcome in [Discussions](https://github.com/cryptuon/stxscript/discussions). Report security problems privately, see [SECURITY.md](SECURITY.md).
 
 ## Getting Started
 
@@ -70,7 +79,7 @@ Open an issue with:
 3. Make your changes
 4. Add or update tests
 5. Ensure all tests pass: `uv run python -m pytest tests/`
-6. Ensure code is formatted: `uv run black stxscript/`
+6. Format the code you changed with `uv run black <file>` (the codebase is not fully black-formatted yet, so do not reformat unrelated files)
 7. Commit with a clear message
 8. Push and open a pull request
 
@@ -138,7 +147,7 @@ stxscript/
 ### Testing Guidelines
 
 - Test both successful transpilation and error cases
-- Include the expected Clarity output in assertions
+- Assert the exact expected Clarity output, not just a substring, and prefer inputs whose output is valid Clarity
 - Use descriptive test method names: `test_for_loop_range_extraction`
 - Add property-based tests for parser robustness when appropriate
 
@@ -168,8 +177,8 @@ class TestNewFeature(unittest.TestCase):
 Before submitting:
 
 - [ ] Tests pass: `uv run python -m pytest tests/`
-- [ ] Code formatted: `uv run black stxscript/`
-- [ ] Linting passes: `uv run flake8 stxscript/`
+- [ ] Changed code formatted with black (no unrelated reformatting)
+- [ ] CI lint passes: `flake8 stxscript tests --select=E9,F63,F7,F82`
 - [ ] New tests added for new functionality
 - [ ] Documentation updated if applicable
 - [ ] Commit messages follow conventional format

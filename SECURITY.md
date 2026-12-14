@@ -2,37 +2,38 @@
 
 ## Reporting a vulnerability
 
-If you believe you've found a security vulnerability, please report it privately to **me@dipankar.name** rather than opening a public issue. Expect an initial acknowledgement within 48 hours.
+Please report security problems privately. Do not open a public issue, discussion or pull request for them.
 
-When reporting, please include:
+1. **Preferred:** use GitHub private vulnerability reporting. Open the repository's **Security** tab and click **Report a vulnerability** (https://github.com/cryptuon/stxscript/security/advisories/new).
+2. **Fallback:** email **contact@cryptuon.com** if you cannot use GitHub.
 
-- A description of the vulnerability and its potential impact
-- Steps to reproduce, or a proof-of-concept where possible
-- The affected version (or commit) of the project
-- Any mitigations or workarounds you've identified
+Please include:
+
+- A description of the problem and its impact
+- Steps to reproduce or a proof of concept (for example, StxScript input and the Clarity it produces)
+- The affected version or commit
+- Any mitigation you know of
+
+We aim to acknowledge reports within a few working days.
+
+## What counts as a security issue here
+
+StxScript is a compiler, so the most serious problems are:
+
+- **Miscompilation**: StxScript input that produces Clarity which deploys but behaves differently from what the source says (for example a check that is silently dropped). Contracts can hold real value, so these are security bugs even though the bug is in a developer tool.
+- Code execution or file writes triggered by transpiling, formatting, linting or opening a file in the language server.
+- Problems in the package manager (`stxscript pkg`) such as path traversal or fetching code from unexpected locations.
+
+Generated Clarity that is simply rejected by `clarinet check` is a normal bug; please open a public issue for those.
 
 ## Coordinated disclosure
 
-We'll work with you to understand the issue, assess severity, and prepare a fix. We ask that you:
-
-- Give a reasonable window for a fix to land before any public disclosure
-- Avoid testing against shared infrastructure, third-party services, or other users' data
-- Don't use the vulnerability beyond what's needed to demonstrate it
-
-Once a fix is shipped, we're happy to credit the reporter in release notes unless they prefer to remain anonymous.
-
-## Scope
-
-This policy covers the source code in this repository. It does not cover:
-
-- Third-party dependencies (please report those upstream first)
-- Issues in user infrastructure caused by misconfiguration
-- Vulnerabilities that require physical access to the system
+We will work with you to confirm the issue, prepare a fix and agree on a disclosure date. Please give us a reasonable window before publishing details, and do not test against other people's contracts or funds.
 
 ## Supported versions
 
-This project is under active development. Security fixes are typically applied to the `main` branch and the most recent tagged release. Older versions may not receive backports unless specifically requested.
+StxScript is experimental (0.x). Fixes go to `main` and the next release; older versions are not patched.
 
-## Out-of-scope research
+## Bounty
 
-We don't operate a bug bounty program. Reports are appreciated, and credit is given for valid findings, but we don't offer monetary rewards at this time.
+There is no bug bounty. Valid reports are credited in release notes unless you prefer otherwise.
