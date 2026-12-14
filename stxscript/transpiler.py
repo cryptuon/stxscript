@@ -40,25 +40,18 @@ def _get_cached_parser(grammar_path: str) -> lark.Lark:
     if _parser_cache is not None and _grammar_hash == current_hash:
         return _parser_cache
 
-    # Create new parser with caching enabled
-    cache_path = os.path.join(os.path.dirname(grammar_path), '.parser_cache')
-
-    try:
-        _parser_cache = lark.Lark(
-            grammar,
-            start='start',
-            parser='lalr',
-            propagate_positions=True,
-            cache=cache_path  # Enable Lark's built-in cache
-        )
-    except TypeError:
-        # Fallback if cache parameter not supported
-        _parser_cache = lark.Lark(
-            grammar,
-            start='start',
-            parser='lalr',
-            propagate_positions=True
-        )
+    # Build the parser in memory only. Lark's on-disk `cache=` option stores a
+    # pickle next to the grammar (inside the installed package), which would
+    # be unpickled on the next run: a tampered cache file means code
+    # execution, and the write fails or dirties the tree on read-only or
+    # source checkouts. The module-level cache above already avoids
+    # rebuilding the parser more than once per process.
+    _parser_cache = lark.Lark(
+        grammar,
+        start='start',
+        parser='lalr',
+        propagate_positions=True,
+    )
 
     _grammar_hash = current_hash
     return _parser_cache
