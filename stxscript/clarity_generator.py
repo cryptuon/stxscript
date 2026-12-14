@@ -53,8 +53,15 @@ def to_kebab_case(name: str) -> str:
 class ClarityGenerator:
     """Generates Clarity code from StxScript AST nodes"""
 
+    # Decorators that mark a function as read-only. The docs use @readonly;
+    # the other spellings are accepted for compatibility.
+    READONLY_DECORATORS = ('readonly', 'read_only', 'readable')
+
     def __init__(self):
         self.indent_level = 0
+        # Names of maps declared in the program being generated, so that
+        # `balances.get(k)` lowers to map-get? instead of a contract call.
+        self.maps: set = set()
 
     def indent(self) -> str:
         return "  " * self.indent_level
@@ -87,6 +94,9 @@ class ClarityGenerator:
 
     def generate_Program(self, node: Program) -> str:
         """Generate complete program"""
+        self.maps = {
+            stmt.name for stmt in node.statements if isinstance(stmt, MapDeclaration)
+        }
         parts = []
         for stmt in node.statements:
             result = self.generate(stmt)
@@ -141,7 +151,7 @@ class ClarityGenerator:
         """Generate function declaration"""
         # Determine visibility
         is_public = 'public' in node.decorators
-        is_readonly = 'readable' in node.decorators
+        is_readonly = any(d in node.decorators for d in self.READONLY_DECORATORS)
 
         if is_readonly:
             func_type = 'read-only'
@@ -539,9 +549,27 @@ class ClarityGenerator:
             return f"({callee} {args})"
         return f"({callee})"
 
+    MAP_METHODS = {
+        'get': 'map-get?',
+        'set': 'map-set',
+        'insert': 'map-insert',
+        'delete': 'map-delete',
+    }
+
     def generate_ContractCallExpression(self, node: ContractCallExpression) -> str:
-        method = to_kebab_case(node.method)
         args = ' '.join(self.generate(a) for a in node.arguments)
+
+        # `m.get(k)` / `m.set(k, v)` on a declared map is a map operation,
+        # not a call into another contract.
+        if node.contract in self.maps:
+            name = to_kebab_case(node.contract)
+            if node.method == 'has':
+                return f"(is-some (map-get? {name} {args}))"
+            builtin = self.MAP_METHODS.get(node.method)
+            if builtin:
+                return f"({builtin} {name} {args})"
+
+        method = to_kebab_case(node.method)
 
         if args:
             return f"(contract-call? .{node.contract} {method} {args})"
