@@ -94,7 +94,7 @@ Parsed by the grammar today. Items marked *(in progress)* parse but do not yet g
 - **Type system** - int, uint, bool, string, principal, buffer, Optional, Response, List, Map, tuples
 - **Type aliases** - `type Amount = uint;` (generics parse but are lowered to `int`: *in progress*)
 - **Control flow** - if/else; match, for and while *(in progress)*
-- **Lambda expressions** *(planned; not accepted by the parser yet)*
+- **Lambda expressions** - a top-level typed lambda `const dbl = (x: uint): uint => x * 2u;` compiles to a private function; lambdas without a return type, or inside functions, are not supported yet
 - **Traits and interfaces** - trait definitions and `@implements` contracts
 - **Maps** - declaration and get/set/delete operations
 - **Error handling** - Response types, unwrap (`!`), default (`??`), `try!`
