@@ -246,6 +246,15 @@ uv run mkdocs serve    # Local dev server at http://127.0.0.1:8000
 
 See [Contributing Guide](documentation/docs/contributing.md) for details.
 
+## Contributors
+
+Thanks to everyone who has contributed. Pick an issue labelled [`good first issue`](https://github.com/cryptuon/stxscript/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
+or browse the [roadmap board](https://github.com/orgs/cryptuon/projects/1) to join them.
+
+[![Contributors](https://contrib.rocks/image?repo=cryptuon/stxscript)](https://github.com/cryptuon/stxscript/graphs/contributors)
+
+See the [org-wide contributors wall](https://github.com/cryptuon/.github/blob/main/CONTRIBUTORS.md).
+
 ## License
 
 MIT License. See [LICENSE](LICENSE) for details.

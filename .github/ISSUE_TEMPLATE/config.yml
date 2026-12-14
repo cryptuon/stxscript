@@ -12,3 +12,6 @@ contact_links:
   - name: 🤝 Contributing Guide
     url: https://github.com/cryptuon/stxscript/blob/main/docs/contributing.md
     about: Learn how to contribute to StxScript development
+  - name: Report a security vulnerability
+    url: https://github.com/cryptuon/stxscript/security/advisories/new
+    about: Report vulnerabilities privately. Never open a public issue for a security problem.
