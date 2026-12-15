@@ -185,6 +185,7 @@ class ClarityGenerator:
 
     def generate_ConstantDeclaration(self, node: ConstantDeclaration) -> str:
         """Generate constant declaration"""
+        name = to_kebab_case(node.name)
         value = self.generate(node.value) if node.value else "0"
 
         # Check if value is a lambda - convert to private function
@@ -194,11 +195,10 @@ class ClarityGenerator:
                 for p in node.value.parameters
             )
             body = self.generate(node.value.body) if node.value.body else ""
-            name = to_kebab_case(node.name)
             # Single line for simple functions
             return f"(define-private ({name} {params}) {body})"
 
-        return f"(define-constant {node.name} {value})"
+        return f"(define-constant {name} {value})"
 
     def generate_MapDeclaration(self, node: MapDeclaration) -> str:
         """Generate map declaration"""
