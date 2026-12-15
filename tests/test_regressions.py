@@ -64,6 +64,30 @@ class TestMapMethods(unittest.TestCase):
         self.assertIn("(contract-call? .Token transfer to u5)", result)
 
 
+class TestTupleTypes(unittest.TestCase):
+    def setUp(self):
+        self.transpiler = StxScriptTranspiler()
+
+    def test_map_value_tuple_type(self):
+        code = "map balances<principal, { amount: uint, locked: bool }>;"
+        result = self.transpiler.transpile(code)
+        self.assertEqual(result, "(define-map balances principal { amount: uint, locked: bool })")
+
+    def test_function_parameter_tuple_type(self):
+        code = "function example(p: { a: uint }): uint { return 1u; }"
+        result = self.transpiler.transpile(code)
+        self.assertEqual(result, "(define-private (example (p { a: uint }))\n  u1)")
+
+    def test_nested_tuple_type(self):
+        code = "map balances<principal, { entry: { amount: uint, locked: bool }, active: bool }>;"
+        result = self.transpiler.transpile(code)
+        self.assertEqual(
+            result,
+            "(define-map balances principal "
+            "{ entry: { amount: uint, locked: bool }, active: bool })",
+        )
+
+
 class TestNoOnDiskParserCache(unittest.TestCase):
     def test_transpiling_does_not_write_a_pickle_into_the_package(self):
         StxScriptTranspiler().transpile("const A: uint = 1u;")

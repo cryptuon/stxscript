@@ -292,7 +292,9 @@ class ClarityGenerator:
 
     def generate_TupleType(self, node: TupleType) -> str:
         """Generate tuple type"""
-        fields = ' '.join(f"({k} {self.generate(v)})" for k, v in node.fields.items())
+        fields = ", ".join(
+            f"{name}: {self.generate(field_type)}" for name, field_type in node.fields.items()
+        )
         return f"{{ {fields} }}"
 
     # =========================================================================
