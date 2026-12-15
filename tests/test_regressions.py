@@ -24,6 +24,32 @@ class TestReadOnlyDecorator(unittest.TestCase):
         self.assertIn("(define-private (helper", result)
 
 
+class TestConstantNames(unittest.TestCase):
+    def test_camel_case_declaration_matches_reference(self):
+        code = """
+        const maxSupply: uint = 1000000u;
+        @readonly
+        function getMax(): uint { return maxSupply; }
+        """
+        expected = """(define-constant max-supply u1000000)
+
+(define-read-only (get-max)
+  max-supply)"""
+        self.assertEqual(StxScriptTranspiler().transpile(code).strip(), expected)
+
+    def test_uppercase_constant_is_preserved(self):
+        code = """
+        const MAX_SUPPLY: uint = 1000000u;
+        @readonly
+        function getMax(): uint { return MAX_SUPPLY; }
+        """
+        expected = """(define-constant MAX_SUPPLY u1000000)
+
+(define-read-only (get-max)
+  MAX_SUPPLY)"""
+        self.assertEqual(StxScriptTranspiler().transpile(code).strip(), expected)
+
+
 class TestMapMethods(unittest.TestCase):
     def setUp(self):
         self.transpiler = StxScriptTranspiler()
