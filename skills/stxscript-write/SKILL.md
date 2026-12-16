@@ -21,8 +21,8 @@ stxscript lint contract.stx --format json    # style/static warnings (exit 0 eve
 
 - `stxscript check` on a path with no `.stx` files prints `No .stx files found to check` and exits 0. Check the message, not only the exit code.
 - Warnings such as `Potential overflow in unsigned arithmetic` are printed for most `uint` arithmetic. They do not fail the build.
-- **Do not run `stxscript fmt` without `--check`.** In v0.3.0 it rewrites files in place into unparseable text (keywords and names run together). If it has already run, restore the file from git.
-- **Do not start from `stxscript new` templates.** In v0.3.0 the generated `src/*.stx` files do not parse (`map balances principal uint;`, `tx-sender`, `err(u"...")`). Start from the examples below or in the docs instead.
+- **Do not run `stxscript fmt` without `--check`.** In v0.3.0 it rewrites files in place into unparseable text (keywords and names run together). If it has already run, restore the file from git (#36).
+- **Do not start from `stxscript new` templates.** In v0.3.0 the generated `src/*.stx` files do not parse (`map balances principal uint;`, `tx-sender`, `err(u"...")`). Start from the examples below or in the docs instead (#37).
 - `stxscript test` runs Python tests against a Python-side simulator, not a Clarity VM. It is not evidence that the Clarity works.
 
 ## Shape of a contract
@@ -78,7 +78,7 @@ Avoid these, or hand-write the Clarity for that part. Each has an open issue in 
 | `unwrap!(x)` / `x!` (#20) | a hard-coded error value (`(err u0)`, or `(err "Unwrap failed")` for `x!`) | `x ?? default`, or patch the error code |
 | Generic functions `<T>` (#12) | type parameters lowered to `int` | concrete types |
 | Stacks built-ins: `block-height`, `stx-transfer?`, hashing (#8, #26) | not available (`Undefined function`/`symbol`) | hand-written Clarity |
-| `m.insert(k, v);` as a statement | `map-set` (overwrites) rather than `map-insert` | check the output; patch to `map-insert` if insert-only semantics matter |
+| `m.insert(k, v);` as a statement (#38) | `map-set` (overwrites) rather than `map-insert` | check the output; patch to `map-insert` if insert-only semantics matter |
 | Tuple-typed `let` or tuple return types | `Type mismatch: cannot assign { ... } to { ... }` | return the fields separately, or patch the `.clar` |
 
 ## Debug loop

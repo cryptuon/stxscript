@@ -174,6 +174,6 @@ cannot emit `stx-transfer?` yet), and whether `clarinet check` was run.
 |---|---|
 | `stxscript: command not found` | Install it (see [Install stxscript](#install-stxscript)). GUI apps may not see your shell's `PATH`; `uv tool` puts it in `~/.local/bin`. |
 | `stxscript check` says `No .stx files found to check` and exits 0 | The path has no `.stx` files. Pass the file or its directory. |
-| A `.stx` file has become one long line of run-together words | `stxscript fmt` rewrote it. Restore it from git and use `stxscript fmt --check` only. |
+| A `.stx` file has become one long line of run-together words | `stxscript fmt` rewrote it ([#36](https://github.com/cryptuon/stxscript/issues/36)). Restore it from git and use `stxscript fmt --check` only. |
 | `Undefined symbol 'txSender'` | Use `this`, which compiles to `tx-sender`. |
 | `Type mismatch: cannot assign { ... } to { ... }` | Tuple-typed locals and returns are not supported yet; return the fields separately. |
