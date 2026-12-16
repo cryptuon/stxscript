@@ -62,6 +62,7 @@ nav:
       - Testing: tooling/testing.md
       - Formatter & Linter: tooling/formatter-linter.md
       - Package Manager: tooling/package-manager.md
+      - Coding Agents: tooling/agent-harnesses.md
   - Project:
       - Examples: examples.md
       - Contributing: contributing.md
