@@ -115,8 +115,8 @@ class TestStxScriptTranspiler(unittest.TestCase):
         """
         expected_clarity = """
         (define-data-var opt-value (optional int) (some 5))
-        (define-data-var unwrapped int (unwrap! opt-value (err "Unwrap failed")))
-        (define-data-var safe-unwrapped int (default-to 0 opt-value))
+        (define-data-var unwrapped int (unwrap! (var-get opt-value) (err "Unwrap failed")))
+        (define-data-var safe-unwrapped int (default-to 0 (var-get opt-value)))
         """
         # Run and print for debugging
         result = self.transpiler.transpile(stxscript)
@@ -149,7 +149,7 @@ class TestStxScriptTranspiler(unittest.TestCase):
         (define-data-var sender principal 'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM)
         (define-data-var recipient principal 'ST2CY5V39NHDPWSXMW9QDT3HC3GD6Q6XX4CFRK9AG)
         (define-data-var amount uint u100)
-        (define-data-var result bool (contract-call? .TokenContract transfer sender recipient amount))
+        (define-data-var result bool (contract-call? .TokenContract transfer (var-get sender) (var-get recipient) (var-get amount)))
         """
         self.assert_transpile(stxscript, expected_clarity)
 
@@ -167,12 +167,12 @@ class TestStxScriptTranspiler(unittest.TestCase):
         expected_clarity = """
         (define-data-var a int 5)
         (define-data-var b int 3)
-        (define-data-var bitwise-and int (bit-and a b))
-        (define-data-var bitwise-or int (bit-or a b))
-        (define-data-var bitwise-xor int (bit-xor a b))
-        (define-data-var bitwise-not int (bit-not a))
-        (define-data-var left-shift int (bit-shift-left a u1))
-        (define-data-var right-shift int (bit-shift-right a u1))
+        (define-data-var bitwise-and int (bit-and (var-get a) (var-get b)))
+        (define-data-var bitwise-or int (bit-or (var-get a) (var-get b)))
+        (define-data-var bitwise-xor int (bit-xor (var-get a) (var-get b)))
+        (define-data-var bitwise-not int (bit-not (var-get a)))
+        (define-data-var left-shift int (bit-shift-left (var-get a) u1))
+        (define-data-var right-shift int (bit-shift-right (var-get a) u1))
         """
         self.assert_transpile(stxscript, expected_clarity)
 
