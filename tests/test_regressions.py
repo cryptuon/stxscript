@@ -50,6 +50,68 @@ class TestConstantNames(unittest.TestCase):
         self.assertEqual(StxScriptTranspiler().transpile(code).strip(), expected)
 
 
+class TestDataVariableReads(unittest.TestCase):
+    def test_assignment_reads_and_writes(self):
+        code = """
+        let total: uint = 0u;
+        @public
+        function bump(a: uint): Response<uint, uint> {
+            total = total + a;
+            return ok(total);
+        }
+        """
+        expected = """(define-data-var total uint u0)
+
+(define-public (bump (a uint))
+  (begin
+  (var-set total (+ (var-get total) a))
+  (ok (var-get total))
+  ))"""
+        self.assertEqual(StxScriptTranspiler().transpile(code), expected)
+
+    def test_parameter_only_shadows_inside_its_function(self):
+        code = """
+        let itemCount: uint = 0u;
+        const STEP: uint = 1u;
+        function next(itemCount: uint): uint { return itemCount + STEP; }
+        @readonly
+        function current(): uint { return itemCount; }
+        """
+        expected = """(define-data-var item-count uint u0)
+
+(define-constant STEP u1)
+
+(define-private (next (item-count uint))
+  (+ item-count STEP))
+
+(define-read-only (current)
+  (var-get item-count))"""
+        self.assertEqual(StxScriptTranspiler().transpile(code), expected)
+
+    def test_let_initializer_reads_outer_variable(self):
+        code = """
+        let total: uint = 0u;
+        function snapshot(): uint {
+            return let { total = total; saved = total; } in saved;
+        }
+        """
+        expected = """(define-data-var total uint u0)
+
+(define-private (snapshot)
+  (let ((total (var-get total)) (saved total)) saved))"""
+        self.assertEqual(StxScriptTranspiler().transpile(code), expected)
+
+    def test_data_variables_do_not_leak_between_programs(self):
+        transpiler = StxScriptTranspiler()
+        transpiler.transpile("let value: uint = 0u;")
+        code = "const value: uint = 1u; function read(): uint { return value; }"
+        expected = """(define-constant value u1)
+
+(define-private (read)
+  value)"""
+        self.assertEqual(transpiler.transpile(code), expected)
+
+
 class TestMapMethods(unittest.TestCase):
     def setUp(self):
         self.transpiler = StxScriptTranspiler()

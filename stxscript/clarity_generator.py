@@ -3,6 +3,7 @@ StxScript Clarity Code Generator
 Transforms AST nodes into Clarity smart contract code
 """
 
+from contextlib import contextmanager
 from typing import Union
 from .ast_nodes import (
     # Base
@@ -62,6 +63,17 @@ class ClarityGenerator:
         # Names of maps declared in the program being generated, so that
         # `balances.get(k)` lowers to map-get? instead of a contract call.
         self.maps: set = set()
+        self.data_vars: set = set()
+
+    @contextmanager
+    def _scope(self, names=()):
+        """Only unshadowed top-level variables need var-get."""
+        outer = self.data_vars
+        self.data_vars = outer.difference(names)
+        try:
+            yield
+        finally:
+            self.data_vars = outer
 
     def indent(self) -> str:
         return "  " * self.indent_level
@@ -96,6 +108,9 @@ class ClarityGenerator:
         """Generate complete program"""
         self.maps = {
             stmt.name for stmt in node.statements if isinstance(stmt, MapDeclaration)
+        }
+        self.data_vars = {
+            stmt.name for stmt in node.statements if isinstance(stmt, VariableDeclaration)
         }
         parts = []
         for stmt in node.statements:
@@ -166,8 +181,8 @@ class ClarityGenerator:
             for p in node.parameters
         )
 
-        # Generate body
-        body = self.generate(node.body) if node.body else ""
+        with self._scope(p.name for p in node.parameters):
+            body = self.generate(node.body) if node.body else ""
 
         name = to_kebab_case(node.name)
 
@@ -186,18 +201,18 @@ class ClarityGenerator:
     def generate_ConstantDeclaration(self, node: ConstantDeclaration) -> str:
         """Generate constant declaration"""
         name = to_kebab_case(node.name)
-        value = self.generate(node.value) if node.value else "0"
-
         # Check if value is a lambda - convert to private function
         if isinstance(node.value, LambdaExpression):
             params = ' '.join(
                 f"({to_kebab_case(p.name)} {self.generate(p.param_type)})"
                 for p in node.value.parameters
             )
-            body = self.generate(node.value.body) if node.value.body else ""
+            with self._scope(p.name for p in node.value.parameters):
+                body = self.generate(node.value.body) if node.value.body else ""
             # Single line for simple functions
             return f"(define-private ({name} {params}) {body})"
 
+        value = self.generate(node.value) if node.value else "0"
         return f"(define-constant {name} {value})"
 
     def generate_MapDeclaration(self, node: MapDeclaration) -> str:
@@ -308,10 +323,16 @@ class ClarityGenerator:
 
         self.indent_level += 1
 
-        if len(node.statements) == 1:
-            result = f"{self.indent()}{self.generate(node.statements[0])}"
+        with self._scope():
+            stmts = []
+            for stmt in node.statements:
+                stmts.append(f"{self.indent()}{self.generate(stmt)}")
+                # The initializer still sees the outer binding.
+                if isinstance(stmt, (VariableDeclaration, ConstantDeclaration)):
+                    self.data_vars.discard(stmt.name)
+        if len(stmts) == 1:
+            result = stmts[0]
         else:
-            stmts = [f"{self.indent()}{self.generate(s)}" for s in node.statements]
             result = f"{self.indent()}(begin\n" + '\n'.join(stmts) + f"\n{self.indent()})"
 
         self.indent_level -= 1
@@ -370,7 +391,8 @@ class ClarityGenerator:
         range_list = ' '.join(f"u{i}" for i in range(start_val, end_val))
 
         # Generate body
-        body = self.generate(node.body) if node.body else "(ok true)"
+        with self._scope([node.init_var]):
+            body = self.generate(node.body) if node.body else "(ok true)"
 
         # Generate as fold with inline lambda-style comment
         return f""";; for loop: {var_name} from {start_val} to {end_val}
@@ -409,7 +431,10 @@ class ClarityGenerator:
 
     def generate_AssignmentStatement(self, node: AssignmentStatement) -> str:
         """Generate assignment statement"""
-        target = self.generate(node.target)
+        if isinstance(node.target, Identifier):
+            target = to_kebab_case(node.target.name)
+        else:
+            target = self.generate(node.target)
         value = self.generate(node.value)
         return f"(var-set {target} {value})"
 
@@ -435,7 +460,8 @@ class ClarityGenerator:
     # =========================================================================
 
     def generate_Identifier(self, node: Identifier) -> str:
-        return to_kebab_case(node.name)
+        name = to_kebab_case(node.name)
+        return f"(var-get {name})" if node.name in self.data_vars else name
 
     def generate_IntegerLiteral(self, node: IntegerLiteral) -> str:
         return str(node.value)
@@ -621,7 +647,8 @@ class ClarityGenerator:
     def generate_LambdaExpression(self, node: LambdaExpression) -> str:
         # In Clarity, lambdas are typically inlined or converted to private functions
         # For simple cases, we can use the expression directly
-        body = self.generate(node.body) if node.body else ""
+        with self._scope(p.name for p in node.parameters):
+            body = self.generate(node.body) if node.body else ""
 
         if len(node.parameters) == 1:
             # Single param lambda can often be simplified
@@ -647,12 +674,13 @@ class ClarityGenerator:
         return f"({pattern} {expr})"
 
     def generate_LetExpression(self, node: LetExpression) -> str:
-        bindings = ' '.join(
-            f"({b.name} {self.generate(b.value)})"
-            for b in node.bindings
-        )
-        body = self.generate(node.body) if node.body else ""
-        return f"(let ({bindings}) {body})"
+        with self._scope():
+            bindings = []
+            for binding in node.bindings:
+                bindings.append(self.generate(binding))
+                self.data_vars.discard(binding.name)
+            body = self.generate(node.body) if node.body else ""
+        return f"(let ({' '.join(bindings)}) {body})"
 
     def generate_LetBinding(self, node: LetBinding) -> str:
         value = self.generate(node.value)
