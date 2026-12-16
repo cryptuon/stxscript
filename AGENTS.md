@@ -2,6 +2,8 @@
 
 Notes for coding agents (and humans) working on StxScript, an experimental TypeScript-style language and transpiler that emits Clarity smart contracts for Stacks. Written in Python.
 
+This file is for changing StxScript. If you are an agent *using* StxScript to write a contract, read the skills in [`skills/`](skills/) (`stxscript-write`, `stxscript-review`) and [Coding agents](documentation/docs/tooling/agent-harnesses.md) instead.
+
 ## Commands
 
 These match `.github/workflows/ci.yml` (Python 3.10 to 3.13).
@@ -34,6 +36,7 @@ If you have Clarinet installed, check generated output with `clarinet check` in 
 - `stxscript/grammars/` and `stxscript/legacy/`: old grammars and the previous transpiler. Unused by the current pipeline.
 - `tests/`: pytest suite. `tests/test_regressions.py` pins fixed bugs and the README example output.
 - `vscode-extension/`: VS Code syntax highlighting, snippets and LSP client (TypeScript).
+- `.claude-plugin/`, `skills/`, `commands/`: the Claude Code plugin and its marketplace entry, also read by Codex. The skills are for agents *using* StxScript. Keep each `SKILL.md` short, and keep its list of known-invalid constructs in step with the open issues and the "Limitations & coverage" section of `README.md`: when a fix lands, update both. `tests/test_plugin_files.py` checks the manifests and frontmatter; `claude plugin validate .` checks them fully. `llms.txt` is the index for agents; update its links when docs move.
 - `documentation/`: the mkdocs-material site published at https://docs.cryptuon.com/stxscript/. `docs/` holds older Markdown docs.
 
 ## Conventions

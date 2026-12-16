@@ -163,6 +163,17 @@ Run the language server:
 stxscript-lsp
 ```
 
+## Coding agents
+
+The repository is also a Claude Code and Codex plugin. Its skills teach an agent the syntax, the constructs that still compile to invalid Clarity, and how to review the output:
+
+```bash
+claude plugin marketplace add cryptuon/stxscript && claude plugin install stxscript@stxscript
+codex plugin marketplace add cryptuon/stxscript && codex plugin add stxscript@stxscript
+```
+
+Setup for Cursor, Gemini CLI and VS Code is in [Coding Agents](documentation/docs/tooling/agent-harnesses.md); [`llms.txt`](llms.txt) is the index for agents.
+
 ## Limitations & coverage
 
 StxScript compiles a growing subset of Clarity. Being specific about what it does *not* do yet is part of keeping the generated output audit-ready:
@@ -197,6 +208,7 @@ cd documentation && mkdocs serve
 - [Testing](documentation/docs/tooling/testing.md) - Contract testing framework
 - [API Reference](documentation/docs/reference/api.md) - Python API
 - [IDE Setup](documentation/docs/tooling/ide-setup.md) - VS Code extension and LSP
+- [Coding Agents](documentation/docs/tooling/agent-harnesses.md) - Claude Code / Codex plugin and agent rules
 - [Contributing](CONTRIBUTING.md) - How to contribute
 
 ## Development

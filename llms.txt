@@ -1,0 +1,54 @@
+# StxScript
+
+> StxScript is an experimental TypeScript-style language and a Python CLI (`stxscript`) that transpiles `.stx` files to Clarity smart contracts for Stacks, the Bitcoin L2. It covers a subset of Clarity, and some constructs that compile without errors still produce invalid or different Clarity. It does not deploy anything. There is no token.
+
+## Rules for agents writing contracts with StxScript
+
+- Treat the generated `.clar` as the product. Read all of it after every `stxscript build`; a clean build is not valid Clarity.
+- Run `clarinet check` on the output when Clarinet is available. If it is not, say that the Clarity has not been checked by a Clarity tool.
+- Avoid the constructs listed under "Known limits" below, or hand-write that part in Clarity and say so (the next build overwrites hand edits).
+- Do not run `stxscript fmt` without `--check`: in v0.3.0 it rewrites files into unparseable text. Do not start from `stxscript new` templates: in v0.3.0 they do not parse.
+- Never deploy, sign or broadcast a contract for the user, and never handle mnemonics or private keys.
+
+## Start here
+
+- [README](https://github.com/cryptuon/stxscript/blob/main/README.md): install, an example with its exact output, limitations and coverage
+- [Coding agents](https://github.com/cryptuon/stxscript/blob/main/documentation/docs/tooling/agent-harnesses.md): install the Claude Code / Codex plugin, or set up Cursor, Gemini CLI and VS Code
+- [Write skill](https://github.com/cryptuon/stxscript/blob/main/skills/stxscript-write/SKILL.md): syntax, CLI, known-invalid constructs and workarounds
+- [Review skill](https://github.com/cryptuon/stxscript/blob/main/skills/stxscript-review/SKILL.md): checking generated Clarity, with a report template
+
+## Language
+
+- [Overview](https://github.com/cryptuon/stxscript/blob/main/documentation/docs/language/overview.md)
+- [Types](https://github.com/cryptuon/stxscript/blob/main/documentation/docs/language/types.md)
+- [Functions](https://github.com/cryptuon/stxscript/blob/main/documentation/docs/language/functions.md)
+- [Clarity mapping](https://github.com/cryptuon/stxscript/blob/main/documentation/docs/reference/clarity-mapping.md): what each construct compiles to
+- [Grammar](https://github.com/cryptuon/stxscript/blob/main/stxscript/working_grammar.lark): the Lark grammar the transpiler uses (authoritative when docs disagree)
+
+## CLI
+
+- `stxscript build file.stx [out.clar]` (stdout without an output path; exit 1 on errors), `stxscript check file.stx`, `stxscript lint file.stx --format json`, `stxscript-lsp`
+- Install: `uv tool install git+https://github.com/cryptuon/stxscript` (not on PyPI yet; Python 3.10+)
+- [CLI reference](https://github.com/cryptuon/stxscript/blob/main/documentation/docs/reference/cli.md)
+
+## Python API
+
+- `from stxscript import StxScriptTranspiler; StxScriptTranspiler().transpile(source)` returns Clarity text; `transpile_with_error_handling(source)` returns a dict with `success`, then `clarity` on success or `error` (and, for type errors, `errors`) on failure. [API reference](https://github.com/cryptuon/stxscript/blob/main/documentation/docs/reference/api.md)
+
+## Known limits
+
+- Reading a top-level `let` emits the bare name, not `var-get`: https://github.com/cryptuon/stxscript/issues/3
+- `if` without `else` drops early returns, so guards are not enforced: https://github.com/cryptuon/stxscript/issues/4
+- `let`/`const` inside a function emit `define-data-var`/`define-constant`: https://github.com/cryptuon/stxscript/issues/5
+- `for`/`while` emit `lambda`, which Clarity does not have: https://github.com/cryptuon/stxscript/issues/6
+- `match` drops all arms: https://github.com/cryptuon/stxscript/issues/7
+- No Stacks built-ins (`stx-transfer?`, `block-height`, hashing): https://github.com/cryptuon/stxscript/issues/8, https://github.com/cryptuon/stxscript/issues/26
+- `string` and `list<T>` types emit invalid Clarity types: https://github.com/cryptuon/stxscript/issues/16, https://github.com/cryptuon/stxscript/issues/17
+- Unwraps hard-code error values: https://github.com/cryptuon/stxscript/issues/20
+- Traits do not yet emit working `impl-trait`/`use-trait`: https://github.com/cryptuon/stxscript/issues/21, https://github.com/cryptuon/stxscript/issues/22
+- [Roadmap](https://github.com/cryptuon/stxscript/blob/main/ROADMAP.md)
+
+## Optional
+
+- [AGENTS.md](https://github.com/cryptuon/stxscript/blob/main/AGENTS.md): for agents working on the StxScript codebase itself
+- [Contributing](https://github.com/cryptuon/stxscript/blob/main/CONTRIBUTING.md)

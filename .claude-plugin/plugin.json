@@ -1,0 +1,19 @@
+{
+  "name": "stxscript",
+  "displayName": "StxScript",
+  "version": "0.3.0",
+  "description": "Write StxScript (.stx) contracts, transpile them to Clarity for Stacks, and review the generated Clarity against StxScript's known gaps before anything is deployed.",
+  "author": {
+    "name": "Cryptuon"
+  },
+  "homepage": "https://docs.cryptuon.com/stxscript/",
+  "repository": "https://github.com/cryptuon/stxscript",
+  "license": "MIT",
+  "keywords": [
+    "stacks",
+    "clarity",
+    "transpiler",
+    "smart-contracts",
+    "bitcoin"
+  ]
+}

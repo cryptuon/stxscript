@@ -1,0 +1,20 @@
+{
+  "name": "stxscript",
+  "description": "The StxScript plugin for Claude Code and Codex, served from the stxscript repository itself.",
+  "owner": {
+    "name": "Cryptuon"
+  },
+  "plugins": [
+    {
+      "name": "stxscript",
+      "source": "./",
+      "description": "Write .stx contracts, transpile them to Clarity with the stxscript CLI, and review the output for constructs StxScript does not compile correctly yet.",
+      "category": "development",
+      "tags": [
+        "stacks",
+        "clarity",
+        "smart-contracts"
+      ]
+    }
+  ]
+}
