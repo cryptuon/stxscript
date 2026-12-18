@@ -141,6 +141,25 @@ class TestMapMethods(unittest.TestCase):
         self.assertIn("(map-set balances who amount)", result)
         self.assertNotIn("contract-call?", result)
 
+    def test_map_insert_statement_lowers_to_map_insert(self):
+        code = """
+        map owners<uint, principal>;
+
+        @public
+        function register(id: uint, who: principal): Response<bool, uint> {
+            owners.insert(id, who);
+            return ok(true);
+        }
+        """
+        expected = """(define-map owners uint principal)
+
+(define-public (register (id uint) (who principal))
+  (begin
+  (map-insert owners id who)
+  (ok true)
+  ))"""
+        self.assertEqual(self.transpiler.transpile(code).strip(), expected)
+
     def test_calls_on_non_maps_are_still_contract_calls(self):
         code = """
         @public

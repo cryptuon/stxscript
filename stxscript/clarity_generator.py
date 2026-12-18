@@ -439,12 +439,17 @@ class ClarityGenerator:
         return f"(var-set {target} {value})"
 
     def generate_MapInsert(self, node: MapInsert) -> str:
+        # `map-insert` only writes when the key is absent (and returns false
+        # otherwise), unlike `map-set`, which overwrites. This matches the
+        # `insert` entry in MAP_METHODS used for the expression form.
         name = to_kebab_case(node.map_name)
         key = self.generate(node.key)
         value = self.generate(node.value)
-        return f"(map-set {name} {key} {value})"
+        return f"(map-insert {name} {key} {value})"
 
     def generate_MapUpdate(self, node: MapUpdate) -> str:
+        # Clarity has no `map-update`; `map-set` writes whether or not the key
+        # is already present, which is what an update needs.
         name = to_kebab_case(node.map_name)
         key = self.generate(node.key)
         value = self.generate(node.value)
