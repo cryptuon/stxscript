@@ -7,7 +7,7 @@
 - Treat the generated `.clar` as the product. Read all of it after every `stxscript build`; a clean build is not valid Clarity.
 - Run `clarinet check` on the output when Clarinet is available. If it is not, say that the Clarity has not been checked by a Clarity tool.
 - Avoid the constructs listed under "Known limits" below, or hand-write that part in Clarity and say so (the next build overwrites hand edits).
-- Do not run `stxscript fmt` without `--check`: in v0.3.0 it rewrites files into unparseable text. Do not start from `stxscript new` templates: in v0.3.0 they do not parse.
+- Do not run `stxscript fmt` without `--check`: in v0.3.0 it rewrites files into unparseable text.
 - Never deploy, sign or broadcast a contract for the user, and never handle mnemonics or private keys.
 
 ## Start here
@@ -46,7 +46,7 @@
 - `string` and `list<T>` types emit invalid Clarity types: https://github.com/cryptuon/stxscript/issues/16, https://github.com/cryptuon/stxscript/issues/17
 - Unwraps hard-code error values: https://github.com/cryptuon/stxscript/issues/20
 - `m.insert(k, v);` emits `map-set` (overwrites): https://github.com/cryptuon/stxscript/issues/38
-- `stxscript fmt` corrupts files; `stxscript new` templates do not parse: https://github.com/cryptuon/stxscript/issues/36, https://github.com/cryptuon/stxscript/issues/37
+- `stxscript fmt` corrupts files: https://github.com/cryptuon/stxscript/issues/36
 - Traits do not yet emit working `impl-trait`/`use-trait`: https://github.com/cryptuon/stxscript/issues/21, https://github.com/cryptuon/stxscript/issues/22
 - [Roadmap](https://github.com/cryptuon/stxscript/blob/main/ROADMAP.md)
 
