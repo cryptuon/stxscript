@@ -4,6 +4,7 @@ StxScript CLI - Command-line interface for transpiling StxScript to Clarity.
 """
 
 import argparse
+import difflib
 import sys
 import os
 import time
@@ -517,6 +518,7 @@ def handle_fmt_command(args):
 
         formatter = StxScriptFormatter(config)
         changes_made = False
+        failed = False
 
         for file_path in files_to_format:
             try:
@@ -529,8 +531,12 @@ def handle_fmt_command(args):
                     if args.check:
                         print(f"❌ {file_path} needs formatting")
                     elif args.diff:
-                        # TODO: Show diff
-                        print(f"📝 {file_path} would be formatted")
+                        sys.stdout.writelines(difflib.unified_diff(
+                            original_content.splitlines(keepends=True),
+                            formatted_content.splitlines(keepends=True),
+                            fromfile=str(file_path),
+                            tofile=f"{file_path} (formatted)",
+                        ))
                     else:
                         # Write formatted content
                         file_path.write_text(formatted_content, encoding='utf-8')
@@ -541,9 +547,10 @@ def handle_fmt_command(args):
                         print(f"✓ {file_path} already formatted")
 
             except Exception as e:
+                failed = True
                 print(f"Error formatting {file_path}: {e}", file=sys.stderr)
 
-        if args.check and changes_made:
+        if failed or (args.check and changes_made):
             sys.exit(1)
 
     except Exception as e:

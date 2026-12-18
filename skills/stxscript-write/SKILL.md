@@ -21,7 +21,7 @@ stxscript lint contract.stx --format json    # style/static warnings (exit 0 eve
 
 - `stxscript check` on a path with no `.stx` files prints `No .stx files found to check` and exits 0. Check the message, not only the exit code.
 - Warnings such as `Potential overflow in unsigned arithmetic` are printed for most `uint` arithmetic. They do not fail the build.
-- **Do not run `stxscript fmt` without `--check`.** In v0.3.0 it rewrites files in place into unparseable text (keywords and names run together). If it has already run, restore the file from git (#36).
+- `stxscript fmt` only fixes indentation and whitespace, and leaves a file that does not parse unchanged (exit 1). The v0.3.0 release still has the old formatter, which rewrites files into unparseable text: on v0.3.0 use `--check` only, and if a file has become one line of run-together words, restore it from git (#36).
 - **Do not start from `stxscript new` templates.** In v0.3.0 the generated `src/*.stx` files do not parse (`map balances principal uint;`, `tx-sender`, `err(u"...")`). Start from the examples below or in the docs instead (#37).
 - `stxscript test` runs Python tests against a Python-side simulator, not a Clarity VM. It is not evidence that the Clarity works.
 

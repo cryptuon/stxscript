@@ -110,8 +110,8 @@ StxScript (`stxscript` CLI, v0.3.x) is experimental and covers a subset of Clari
    `for`/`while`, `match`, the `string` and `list<T>` types, and generic functions. Reading a
    top-level `let` does not emit `var-get`.
 3. `this` compiles to `tx-sender`; `stx-transfer?`, `block-height` and hashing are not available.
-4. Do not run `stxscript fmt` without `--check` (it corrupts files in v0.3.0) and do not start from
-   `stxscript new` templates (they do not parse in v0.3.0).
+4. In v0.3.0, do not run `stxscript fmt` without `--check` (it corrupts files there) and do not
+   start from `stxscript new` templates (they do not parse in v0.3.0).
 5. Run `clarinet check` on the output if Clarinet is installed; otherwise say the Clarity is
    unchecked. Never deploy, sign or broadcast, and never handle keys or mnemonics.
 ```
@@ -174,6 +174,6 @@ cannot emit `stx-transfer?` yet), and whether `clarinet check` was run.
 |---|---|
 | `stxscript: command not found` | Install it (see [Install stxscript](#install-stxscript)). GUI apps may not see your shell's `PATH`; `uv tool` puts it in `~/.local/bin`. |
 | `stxscript check` says `No .stx files found to check` and exits 0 | The path has no `.stx` files. Pass the file or its directory. |
-| A `.stx` file has become one long line of run-together words | `stxscript fmt` rewrote it ([#36](https://github.com/cryptuon/stxscript/issues/36)). Restore it from git and use `stxscript fmt --check` only. |
+| A `.stx` file has become one long line of run-together words | `stxscript fmt` from v0.3.0 rewrote it ([#36](https://github.com/cryptuon/stxscript/issues/36)). Restore it from git, and on v0.3.0 use `stxscript fmt --check` only. |
 | `Undefined symbol 'txSender'` | Use `this`, which compiles to `tx-sender`. |
 | `Type mismatch: cannot assign { ... } to { ... }` | Tuple-typed locals and returns are not supported yet; return the fields separately. |

@@ -4,7 +4,7 @@ StxScript includes built-in tools for code formatting and static analysis.
 
 ## Formatter
 
-The formatter (`stxscript fmt`) normalizes code style for consistency.
+The formatter (`stxscript fmt`) fixes indentation and whitespace. It never changes a token, so a formatted file transpiles to the same Clarity as before.
 
 ### Usage
 
@@ -26,37 +26,25 @@ stxscript fmt --diff src/
 
 The formatter handles:
 
-- **Indentation** - Consistent 4-space indentation for nested blocks
-- **Spacing** - Spaces around operators, after colons, between parameters
-- **Line breaks** - Blank lines between declarations
+- **Indentation** - 4 spaces per level of `{}`, `()` and `[]` nesting
 - **Trailing whitespace** - Removed from all lines
+- **Blank lines** - Runs of more than two blank lines are shortened to two
 - **Final newline** - Ensures files end with a newline
-- **Brace style** - Opening brace on same line as declaration
 
-### Examples
+It does not touch the text inside string literals or `/* */` comments, and it does not yet change spacing inside a line (around operators, after colons or commas).
 
-#### Variable Declarations
+If a file does not parse, `stxscript fmt` reports the syntax error, leaves the file unchanged and exits with code 1. It also checks that the formatted text parses to the same tree as the original and refuses to write it otherwise.
 
-Before:
-```typescript
-let   balance:uint=1000u;
-const MAX:uint =    100u;
-```
-
-After:
-```typescript
-let balance: uint = 1000u;
-const MAX: uint = 100u;
-```
-
-#### Functions
+### Example
 
 Before:
 ```typescript
 @public
-function transfer(to:principal,amount:uint):Response<bool,uint>{
-if(amount==0u){return err(1u);}
-return ok(true);
+function transfer(to: principal, amount: uint): Response<bool, uint> {
+if (amount == 0u) {
+return err(1u);
+}
+      return ok(true);
 }
 ```
 
@@ -69,20 +57,6 @@ function transfer(to: principal, amount: uint): Response<bool, uint> {
     }
     return ok(true);
 }
-```
-
-#### Maps and Types
-
-Before:
-```typescript
-map balances<principal,uint>;
-type Amount=uint;
-```
-
-After:
-```typescript
-map balances<principal, uint>;
-type Amount = uint;
 ```
 
 ### CI Integration
