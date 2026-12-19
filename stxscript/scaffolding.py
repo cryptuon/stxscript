@@ -13,6 +13,9 @@ from datetime import datetime
 class ProjectTemplate:
     """Base class for project templates"""
 
+    # Contract source written under src/ by generate_files()
+    main_file = "main.stx"
+
     def __init__(self, name: str, description: str):
         self.name = name
         self.description = description
@@ -56,38 +59,45 @@ class BasicTemplate(ProjectTemplate):
         main_contract = f"""// {project_name} - Basic StxScript Contract
 // Generated on {datetime.now().strftime('%Y-%m-%d')}
 
-// Contract definition
-const CONTRACT_NAME: string = "{project_name}";
+// Error codes
+const ERR_UNAUTHORIZED: uint = 100u;
+
+// The principal that deployed the contract (`this` compiles to tx-sender)
+const CONTRACT_OWNER: principal = this;
 
 // Data variables
 let counter: uint = 0u;
-let owner: principal = tx-sender;
 
 // Public functions
-function increment(): uint {{
+@public
+function increment(): Response<uint, uint> {{
     counter = counter + 1u;
-    return counter;
+    return ok(counter);
 }}
 
-function get_counter(): uint {{
-    return counter;
-}}
-
-function set_counter(value: uint): uint {{
-    // Only owner can set counter
-    if (tx-sender != owner) {{
-        return err(u"ERR_UNAUTHORIZED");
+@public
+function setCounter(value: uint): Response<uint, uint> {{
+    // Only the owner can set the counter
+    if (this != CONTRACT_OWNER) {{
+        return err(ERR_UNAUTHORIZED);
+    }} else {{
+        counter = value;
+        return ok(value);
     }}
-    counter = value;
-    return counter;
 }}
 
 // Read-only functions
-function get_owner(): principal {{
-    return owner;
+@readonly
+function getCounter(): uint {{
+    return counter;
+}}
+
+@readonly
+function getOwner(): principal {{
+    return CONTRACT_OWNER;
 }}
 """
-        (project_path / "src" / "main.stx").write_text(main_contract)
+        (project_path / "src" / self.main_file).write_text(main_contract)
 
         # Create package.json equivalent
         project_config = {
@@ -174,16 +184,9 @@ npm run test
 
 The contract provides a simple counter that can be incremented and managed:
 
-```stxscript
-// Increment the counter
-let result = increment();
-
-// Get current counter value
-let value = get_counter();
-
-// Set counter (owner only)
-let new_value = set_counter(42u);
-```
+- `increment()` adds one to the counter and returns the new value.
+- `setCounter(value)` sets the counter; only the deployer can call it.
+- `getCounter()` and `getOwner()` are read-only.
 
 ## Development
 
@@ -201,39 +204,6 @@ For more information about StxScript, visit the [official documentation](https:/
 MIT License
 """
         (project_path / "README.md").write_text(readme_content)
-
-        # Create basic test file
-        test_content = f"""// Tests for {project_name}
-// StxScript test file
-
-import {{ assertEquals, assertError }} from "std/testing";
-import {{ {project_name.replace('-', '_')} }} from "../src/main.stx";
-
-// Test basic functionality
-test("counter starts at zero", () => {{
-    let initial = get_counter();
-    assertEquals(initial, 0u);
-}});
-
-test("increment increases counter", () => {{
-    let before = get_counter();
-    increment();
-    let after = get_counter();
-    assertEquals(after, before + 1u);
-}});
-
-test("set_counter works for owner", () => {{
-    let result = set_counter(42u);
-    assertEquals(result, 42u);
-    assertEquals(get_counter(), 42u);
-}});
-
-test("unauthorized access fails", () => {{
-    // TODO: Test with different tx-sender
-    // This would require Clarinet testing framework
-}});
-"""
-        (project_path / "tests" / "main.test.stx").write_text(test_content)
 
         # Create .gitignore
         gitignore_content = """# Build outputs
@@ -260,10 +230,12 @@ Thumbs.db
 class NFTTemplate(ProjectTemplate):
     """NFT contract template"""
 
+    main_file = "nft.stx"
+
     def __init__(self):
         super().__init__(
             name="nft",
-            description="Non-Fungible Token (NFT) contract template"
+            description="Non-Fungible Token (NFT) registry template"
         )
 
     def create_structure(self, project_path: Path, context: Dict[str, Any]) -> None:
@@ -284,88 +256,69 @@ class NFTTemplate(ProjectTemplate):
         project_name = context["project_name"]
 
         nft_contract = f"""// {project_name} NFT Contract
-// SIP-009 compliant Non-Fungible Token
+// A minimal non-fungible token registry. It is not SIP-009 compliant yet:
+// that needs string types and the Stacks NFT built-ins, which StxScript
+// does not expose yet.
 
-// Constants
-const CONTRACT_OWNER: principal = tx-sender;
-const ERR_OWNER_ONLY: uint = u100;
-const ERR_NOT_TOKEN_OWNER: uint = u101;
-const ERR_TOKEN_NOT_FOUND: uint = u102;
+// Error codes
+const ERR_OWNER_ONLY: uint = 100u;
+const ERR_NOT_TOKEN_OWNER: uint = 101u;
+
+// The principal that deployed the contract (`this` compiles to tx-sender)
+const CONTRACT_OWNER: principal = this;
 
 // Data variables
-let last_token_id: uint = 0u;
+let lastTokenId: uint = 0u;
 
-// Data maps
-map token_owners principal uint;  // token-id -> owner
-map token_metadata uint {{
-    name: string,
-    description: string,
-    image: string
-}};
-
-// Token metadata
-const TOKEN_NAME: string = "{project_name} NFT";
-const TOKEN_SYMBOL: string = "NFT";
-
-// SIP-009 Functions
-function get_owner(token_id: uint): principal {{
-    return token_owners.get(token_id);
-}}
-
-function get_token_uri(token_id: uint): string {{
-    let metadata = token_metadata.get(token_id);
-    return metadata.image;
-}}
-
-function transfer(token_id: uint, sender: principal, recipient: principal): boolean {{
-    let owner = token_owners.get(token_id);
-
-    if (owner != sender) {{
-        return err(ERR_NOT_TOKEN_OWNER);
-    }}
-
-    token_owners.set(token_id, recipient);
-    return ok(true);
-}}
-
-// Minting function
-function mint(recipient: principal, name: string, description: string, image: string): uint {{
-    if (tx-sender != CONTRACT_OWNER) {{
-        return err(ERR_OWNER_ONLY);
-    }}
-
-    last_token_id = last_token_id + 1u;
-    let token_id = last_token_id;
-
-    token_owners.set(token_id, recipient);
-    token_metadata.set(token_id, {{
-        name: name,
-        description: description,
-        image: image
-    }});
-
-    return ok(token_id);
-}}
+// Data maps: token id -> owner
+map tokenOwners<uint, principal>;
 
 // Read-only functions
-function get_last_token_id(): uint {{
-    return last_token_id;
+@readonly
+function getLastTokenId(): uint {{
+    return lastTokenId;
 }}
 
-function get_token_metadata(token_id: uint): object {{
-    return token_metadata.get(token_id);
+@readonly
+function getOwner(tokenId: uint): optional<principal> {{
+    return tokenOwners.get(tokenId);
+}}
+
+// Transfer a token you own
+@public
+function transfer(tokenId: uint, recipient: principal): Response<bool, uint> {{
+    if (tokenOwners.get(tokenId) != some(this)) {{
+        return err(ERR_NOT_TOKEN_OWNER);
+    }} else {{
+        tokenOwners.set(tokenId, recipient);
+        return ok(true);
+    }}
+}}
+
+// Mint a new token (owner only)
+@public
+function mint(recipient: principal): Response<uint, uint> {{
+    if (this != CONTRACT_OWNER) {{
+        return err(ERR_OWNER_ONLY);
+    }} else {{
+        lastTokenId = lastTokenId + 1u;
+        tokenOwners.set(lastTokenId, recipient);
+        return ok(lastTokenId);
+    }}
 }}
 """
-        (project_path / "src" / "nft.stx").write_text(nft_contract)
+        (project_path / "src" / self.main_file).write_text(nft_contract)
 
 
 class TokenTemplate(ProjectTemplate):
     """Fungible token template"""
 
+    main_file = "token.stx"
+
     def __init__(self):
         super().__init__(
             name="token",
-            description="Fungible Token (SIP-010) contract template"
+            description="Fungible token ledger template"
         )
 
     def create_structure(self, project_path: Path, context: Dict[str, Any]) -> None:
@@ -385,87 +338,78 @@ class TokenTemplate(ProjectTemplate):
         project_name = context["project_name"]
 
         token_contract = f"""// {project_name} Token Contract
-// SIP-010 compliant Fungible Token
+// A minimal fungible token ledger. It is not SIP-010 compliant yet: that
+// needs string types and the Stacks token built-ins, which StxScript does
+// not expose yet.
 
 // Token constants
-const TOKEN_NAME: string = "{project_name} Token";
-const TOKEN_SYMBOL: string = "TKN";
 const TOKEN_DECIMALS: uint = 6u;
-const TOTAL_SUPPLY: uint = 1000000000000u; // 1M tokens with 6 decimals
 
-// Error constants
-const ERR_INSUFFICIENT_BALANCE: uint = u1;
-const ERR_UNAUTHORIZED: uint = u2;
+// Error codes
+const ERR_UNAUTHORIZED: uint = 100u;
+const ERR_INSUFFICIENT_BALANCE: uint = 101u;
+
+// The principal that deployed the contract (`this` compiles to tx-sender)
+const CONTRACT_OWNER: principal = this;
 
 // Data variables
-let contract_owner: principal = tx-sender;
+let totalSupply: uint = 0u;
 
 // Token balances
-map balances principal uint;
+map balances<principal, uint>;
 
-// Initialize contract
-function initialize(): boolean {{
-    balances.set(contract_owner, TOTAL_SUPPLY);
-    return ok(true);
+// Read-only functions
+@readonly
+function getBalance(account: principal): uint {{
+    return balances.get(account) ?? 0u;
 }}
 
-// SIP-010 Functions
-function transfer(amount: uint, sender: principal, recipient: principal, memo: buffer): boolean {{
-    let sender_balance = balances.get(sender);
-
-    if (sender_balance < amount) {{
-        return err(ERR_INSUFFICIENT_BALANCE);
-    }}
-
-    balances.set(sender, sender_balance - amount);
-    let recipient_balance = balances.get(recipient);
-    balances.set(recipient, recipient_balance + amount);
-
-    return ok(true);
+@readonly
+function getTotalSupply(): uint {{
+    return totalSupply;
 }}
 
-function get_name(): string {{
-    return TOKEN_NAME;
-}}
-
-function get_symbol(): string {{
-    return TOKEN_SYMBOL;
-}}
-
-function get_decimals(): uint {{
+@readonly
+function getDecimals(): uint {{
     return TOKEN_DECIMALS;
 }}
 
-function get_balance(account: principal): uint {{
-    return balances.get(account);
-}}
-
-function get_total_supply(): uint {{
-    return TOTAL_SUPPLY;
-}}
-
-// Additional functions
-function mint(recipient: principal, amount: uint): boolean {{
-    if (tx-sender != contract_owner) {{
-        return err(ERR_UNAUTHORIZED);
+// Transfer tokens from the caller to a recipient
+@public
+function transfer(amount: uint, recipient: principal): Response<bool, uint> {{
+    if ((balances.get(this) ?? 0u) < amount) {{
+        return err(ERR_INSUFFICIENT_BALANCE);
+    }} else {{
+        balances.set(this, (balances.get(this) ?? 0u) - amount);
+        balances.set(recipient, (balances.get(recipient) ?? 0u) + amount);
+        return ok(true);
     }}
+}}
 
-    let current_balance = balances.get(recipient);
-    balances.set(recipient, current_balance + amount);
-
-    return ok(true);
+// Mint new tokens (owner only)
+@public
+function mint(recipient: principal, amount: uint): Response<bool, uint> {{
+    if (this != CONTRACT_OWNER) {{
+        return err(ERR_UNAUTHORIZED);
+    }} else {{
+        balances.set(recipient, (balances.get(recipient) ?? 0u) + amount);
+        totalSupply = totalSupply + amount;
+        return ok(true);
+    }}
 }}
 """
-        (project_path / "src" / "token.stx").write_text(token_contract)
+        (project_path / "src" / self.main_file).write_text(token_contract)
 
 
 class DeFiTemplate(ProjectTemplate):
     """DeFi protocol template"""
 
+    main_file = "defi.stx"
+
     def __init__(self):
         super().__init__(
             name="defi",
-            description="DeFi protocol template with basic AMM functionality"
+            description="DeFi template: a minimal deposit vault"
         )
 
     def create_structure(self, project_path: Path, context: Dict[str, Any]) -> None:
@@ -485,155 +429,57 @@ class DeFiTemplate(ProjectTemplate):
         project_name = context["project_name"]
 
         defi_contract = f"""// {project_name} DeFi Protocol
-// Basic AMM (Automated Market Maker) implementation
-
-// Constants
-const CONTRACT_OWNER: principal = tx-sender;
-const FEE_RATE: uint = 30u; // 0.3% fee (30 basis points)
-const FEE_DENOMINATOR: uint = 10000u;
+// A minimal deposit vault: it keeps a ledger of deposits per principal.
+// It does not move STX or tokens yet: that needs the Stacks built-ins
+// (stx-transfer?, contract-call? to a token), which StxScript does not
+// expose yet.
 
 // Error codes
-const ERR_UNAUTHORIZED: uint = u100;
-const ERR_INSUFFICIENT_LIQUIDITY: uint = u101;
-const ERR_INSUFFICIENT_BALANCE: uint = u102;
-const ERR_SLIPPAGE_EXCEEDED: uint = u103;
+const ERR_ZERO_AMOUNT: uint = 100u;
+const ERR_INSUFFICIENT_BALANCE: uint = 101u;
 
 // Pool state
-let total_token_a: uint = 0u;
-let total_token_b: uint = 0u;
-let total_shares: uint = 0u;
+let totalDeposits: uint = 0u;
 
-// User liquidity shares
-map liquidity_shares principal uint;
-
-// Liquidity provision
-function add_liquidity(token_a_amount: uint, token_b_amount: uint): uint {{
-    let shares_to_mint: uint;
-
-    if (total_shares == 0u) {{
-        // Initial liquidity
-        shares_to_mint = sqrt(token_a_amount * token_b_amount);
-    }} else {{
-        // Proportional liquidity
-        let share_a = (token_a_amount * total_shares) / total_token_a;
-        let share_b = (token_b_amount * total_shares) / total_token_b;
-        shares_to_mint = min(share_a, share_b);
-    }}
-
-    total_token_a = total_token_a + token_a_amount;
-    total_token_b = total_token_b + token_b_amount;
-    total_shares = total_shares + shares_to_mint;
-
-    let current_shares = liquidity_shares.get(tx-sender);
-    liquidity_shares.set(tx-sender, current_shares + shares_to_mint);
-
-    return ok(shares_to_mint);
-}}
-
-function remove_liquidity(shares: uint): object {{
-    let user_shares = liquidity_shares.get(tx-sender);
-
-    if (user_shares < shares) {{
-        return err(ERR_INSUFFICIENT_BALANCE);
-    }}
-
-    let token_a_amount = (shares * total_token_a) / total_shares;
-    let token_b_amount = (shares * total_token_b) / total_shares;
-
-    total_token_a = total_token_a - token_a_amount;
-    total_token_b = total_token_b - token_b_amount;
-    total_shares = total_shares - shares;
-
-    liquidity_shares.set(tx-sender, user_shares - shares);
-
-    return ok({{
-        token_a: token_a_amount,
-        token_b: token_b_amount
-    }});
-}}
-
-// Token swapping
-function swap_a_to_b(token_a_in: uint, min_token_b_out: uint): uint {{
-    if (total_token_a == 0u || total_token_b == 0u) {{
-        return err(ERR_INSUFFICIENT_LIQUIDITY);
-    }}
-
-    // Calculate output using constant product formula (x * y = k)
-    let token_a_in_with_fee = token_a_in * (FEE_DENOMINATOR - FEE_RATE);
-    let numerator = token_a_in_with_fee * total_token_b;
-    let denominator = (total_token_a * FEE_DENOMINATOR) + token_a_in_with_fee;
-    let token_b_out = numerator / denominator;
-
-    if (token_b_out < min_token_b_out) {{
-        return err(ERR_SLIPPAGE_EXCEEDED);
-    }}
-
-    total_token_a = total_token_a + token_a_in;
-    total_token_b = total_token_b - token_b_out;
-
-    return ok(token_b_out);
-}}
-
-function swap_b_to_a(token_b_in: uint, min_token_a_out: uint): uint {{
-    if (total_token_a == 0u || total_token_b == 0u) {{
-        return err(ERR_INSUFFICIENT_LIQUIDITY);
-    }}
-
-    let token_b_in_with_fee = token_b_in * (FEE_DENOMINATOR - FEE_RATE);
-    let numerator = token_b_in_with_fee * total_token_a;
-    let denominator = (total_token_b * FEE_DENOMINATOR) + token_b_in_with_fee;
-    let token_a_out = numerator / denominator;
-
-    if (token_a_out < min_token_a_out) {{
-        return err(ERR_SLIPPAGE_EXCEEDED);
-    }}
-
-    total_token_b = total_token_b + token_b_in;
-    total_token_a = total_token_a - token_a_out;
-
-    return ok(token_a_out);
-}}
+// Deposits per principal
+map deposits<principal, uint>;
 
 // Read-only functions
-function get_pool_info(): object {{
-    return {{
-        token_a_reserve: total_token_a,
-        token_b_reserve: total_token_b,
-        total_shares: total_shares
-    }};
+@readonly
+function getDeposit(account: principal): uint {{
+    return deposits.get(account) ?? 0u;
 }}
 
-function get_user_shares(user: principal): uint {{
-    return liquidity_shares.get(user);
+@readonly
+function getTotalDeposits(): uint {{
+    return totalDeposits;
 }}
 
-// Helper functions
-function min(a: uint, b: uint): uint {{
-    if (a < b) {{
-        return a;
+// Record a deposit for the caller
+@public
+function deposit(amount: uint): Response<bool, uint> {{
+    if (amount == 0u) {{
+        return err(ERR_ZERO_AMOUNT);
     }} else {{
-        return b;
+        deposits.set(this, (deposits.get(this) ?? 0u) + amount);
+        totalDeposits = totalDeposits + amount;
+        return ok(true);
     }}
 }}
 
-function sqrt(n: uint): uint {{
-    // Simplified square root implementation
-    if (n == 0u) {{
-        return 0u;
+// Record a withdrawal for the caller
+@public
+function withdraw(amount: uint): Response<bool, uint> {{
+    if ((deposits.get(this) ?? 0u) < amount) {{
+        return err(ERR_INSUFFICIENT_BALANCE);
+    }} else {{
+        deposits.set(this, (deposits.get(this) ?? 0u) - amount);
+        totalDeposits = totalDeposits - amount;
+        return ok(true);
     }}
-
-    let x = n;
-    let y = (x + 1u) / 2u;
-
-    while (y < x) {{
-        x = y;
-        y = (x + n / x) / 2u;
-    }}
-
-    return x;
 }}
 """
-        (project_path / "src" / "defi.stx").write_text(defi_contract)
+        (project_path / "src" / self.main_file).write_text(defi_contract)
 
 
 # Template registry

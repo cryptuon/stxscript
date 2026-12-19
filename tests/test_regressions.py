@@ -1,7 +1,12 @@
 """Regression tests for bugs fixed in the December 2026 review."""
 
+import contextlib
+import io
 import os
+import tempfile
 import unittest
+from argparse import Namespace
+from pathlib import Path
 
 import stxscript
 from stxscript import StxScriptTranspiler
@@ -235,6 +240,36 @@ README_EXAMPLE_CLARITY = """(define-constant MAX_SUPPLY u1000000)
     (map-set balances account amount)
     (ok true)
     )))"""
+
+
+class TestProjectTemplates(unittest.TestCase):
+    """Every `stxscript new` template must transpile as generated (#37)."""
+
+    def test_every_template_transpiles(self):
+        from stxscript.scaffolding import TEMPLATES, create_project
+
+        for name, template in TEMPLATES.items():
+            with self.subTest(template=name), tempfile.TemporaryDirectory() as tmp:
+                project = Path(tmp) / f"demo-{name}"
+                create_project(project, name)
+                sources = sorted(project.rglob("*.stx"))
+                self.assertEqual(sources, [project / "src" / template.main_file])
+                result = StxScriptTranspiler().transpile(sources[0].read_text())
+                self.assertIn("(define-public ", result)
+                self.assertIn("(define-read-only ", result)
+
+    def test_new_command_points_at_the_generated_file(self):
+        from stxscript.cli import handle_new_command
+        from stxscript.scaffolding import TEMPLATES
+
+        for name, template in TEMPLATES.items():
+            with self.subTest(template=name), tempfile.TemporaryDirectory() as tmp:
+                args = Namespace(name=f"demo-{name}", path=tmp, template=name, verbose=False)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    handle_new_command(args)
+                self.assertIn(f"stxscript build src/{template.main_file}", out.getvalue())
+                self.assertTrue((Path(tmp) / f"demo-{name}" / "src" / template.main_file).is_file())
 
 
 class TestReadmeExample(unittest.TestCase):
