@@ -45,7 +45,6 @@
 - No Stacks built-ins (`stx-transfer?`, `block-height`, hashing): https://github.com/cryptuon/stxscript/issues/8, https://github.com/cryptuon/stxscript/issues/26
 - `string` and `list<T>` types emit invalid Clarity types: https://github.com/cryptuon/stxscript/issues/16, https://github.com/cryptuon/stxscript/issues/17
 - Unwraps hard-code error values: https://github.com/cryptuon/stxscript/issues/20
-- `m.insert(k, v);` emits `map-set` (overwrites): https://github.com/cryptuon/stxscript/issues/38
 - `stxscript fmt` corrupts files: https://github.com/cryptuon/stxscript/issues/36
 - Traits do not yet emit working `impl-trait`/`use-trait`: https://github.com/cryptuon/stxscript/issues/21, https://github.com/cryptuon/stxscript/issues/22
 - [Roadmap](https://github.com/cryptuon/stxscript/blob/main/ROADMAP.md)
