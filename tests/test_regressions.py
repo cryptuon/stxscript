@@ -1,5 +1,6 @@
 """Regression tests for bugs fixed in the December 2026 review."""
 
+import ast
 import contextlib
 import io
 import os
@@ -277,6 +278,136 @@ class TestReadmeExample(unittest.TestCase):
         """The README shows this exact output; update both together."""
         result = StxScriptTranspiler().transpile(README_EXAMPLE)
         self.assertEqual(result.strip(), README_EXAMPLE_CLARITY)
+
+
+def _quiet_transpile(source):
+    with contextlib.redirect_stderr(io.StringIO()):
+        return StxScriptTranspiler().transpile(source)
+
+
+def _transpiling_test_fixtures():
+    """Every string constant in tests/*.py that transpiles on its own."""
+    fixtures = []
+    for path in sorted(Path(__file__).parent.glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+                continue
+            if ";" not in node.value and "function" not in node.value:
+                continue
+            try:
+                clarity = _quiet_transpile(node.value)
+            except Exception:
+                continue
+            fixtures.append((f"{path.name}:{node.lineno}", node.value, clarity))
+    return fixtures
+
+
+ISSUE_36_EXAMPLE = """map balances<principal, uint>;
+
+@readonly
+function balanceOf(who: principal): uint {
+    return balances.get(who) ?? 0u;
+}
+"""
+
+UNFORMATTED = (
+    "map balances<principal, uint>;   \n\n\n\n\n@readonly\n"
+    "function balanceOf(who: principal): uint {\n  return balances.get(who) ?? 0u;\n      }\n"
+    "@public\nfunction f(a: uint): Response<uint, uint> {\nif (a > 1u) {\n// note\n"
+    "return ok(a);\n} else {\n  return err(1u);\n}\n}"
+)
+
+FORMATTED = """map balances<principal, uint>;
+
+
+@readonly
+function balanceOf(who: principal): uint {
+    return balances.get(who) ?? 0u;
+}
+@public
+function f(a: uint): Response<uint, uint> {
+    if (a > 1u) {
+        // note
+        return ok(a);
+    } else {
+        return err(1u);
+    }
+}
+"""
+
+
+class TestFormatter(unittest.TestCase):
+    """`stxscript fmt` must not change what a file means (#36)."""
+
+    def setUp(self):
+        from stxscript.formatter import StxScriptFormatter
+        self.formatter = StxScriptFormatter()
+
+    def test_every_transpiling_fixture_keeps_its_clarity(self):
+        fixtures = _transpiling_test_fixtures()
+        self.assertGreater(len(fixtures), 50)
+        for where, source, clarity in fixtures:
+            with self.subTest(fixture=where):
+                formatted = self.formatter.format(source)
+                self.assertEqual(_quiet_transpile(formatted), clarity)
+                self.assertEqual(self.formatter.format(formatted), formatted)
+
+    def test_readme_example_keeps_its_clarity(self):
+        formatted = self.formatter.format(README_EXAMPLE)
+        self.assertEqual(_quiet_transpile(formatted).strip(), README_EXAMPLE_CLARITY)
+
+    def test_formatted_file_is_left_as_is(self):
+        self.assertEqual(self.formatter.format(ISSUE_36_EXAMPLE), ISSUE_36_EXAMPLE)
+
+    def test_reindents_and_trims_whitespace(self):
+        self.assertEqual(self.formatter.format(UNFORMATTED), FORMATTED)
+        self.assertEqual(_quiet_transpile(FORMATTED), _quiet_transpile(UNFORMATTED))
+
+    def test_strings_and_block_comments_are_not_touched(self):
+        source = (
+            "/* keep\n      this\n   layout */\n"
+            "const GREETING: string = \"a  \n   b  \";\n"
+        )
+        self.assertEqual(self.formatter.format(source), source)
+
+    def test_code_that_does_not_parse_is_refused(self):
+        from stxscript.formatter import FormatterError
+        with self.assertRaises(FormatterError):
+            self.formatter.format("function x( {\n")
+
+
+class TestFmtCommand(unittest.TestCase):
+    def _run(self, path, check=False, diff=False):
+        from stxscript.cli import handle_fmt_command
+        args = Namespace(files=[str(path)], check=check, diff=diff, config=None, verbose=False)
+        out, err = io.StringIO(), io.StringIO()
+        code = 0
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                handle_fmt_command(args)
+            except SystemExit as e:
+                code = e.code
+        return code, out.getvalue()
+
+    def test_fmt_rewrites_file_and_keeps_clarity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "contract.stx"
+            path.write_text(UNFORMATTED)
+            self.assertEqual(self._run(path, check=True)[0], 1)
+            code, out = self._run(path, diff=True)
+            self.assertEqual(code, 0)
+            self.assertIn("+    return balances.get(who) ?? 0u;", out)
+            self.assertEqual(path.read_text(), UNFORMATTED)
+            self.assertEqual(self._run(path)[0], 0)
+            self.assertEqual(path.read_text(), FORMATTED)
+            self.assertEqual(self._run(path, check=True)[0], 0)
+
+    def test_fmt_leaves_unparseable_file_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "broken.stx"
+            path.write_text("function x( {\n")
+            self.assertEqual(self._run(path)[0], 1)
+            self.assertEqual(path.read_text(), "function x( {\n")
 
 
 if __name__ == "__main__":

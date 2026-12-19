@@ -1,12 +1,16 @@
 """
 StxScript Code Formatter
-Provides automatic code formatting with configurable style options
+
+The formatter only changes whitespace outside string literals and block
+comments: it re-indents each line by bracket depth, strips trailing
+whitespace, limits runs of blank lines and ends the file with one newline.
+Before it returns, it parses the input and the output and refuses (raises
+FormatterError) unless both give the same parse tree, so it cannot change
+what a file means.
 """
 
-import re
-from typing import List, Dict, Optional, Union
-from lark import Lark, Tree, Token
-from lark.visitors import Transformer
+from typing import List, Tuple
+from lark import Lark
 import os
 
 
@@ -43,7 +47,11 @@ class FormatterConfig:
 
 
 class StxScriptFormatter:
-    """Main formatter class that handles AST-based code formatting"""
+    """Whitespace-only formatter for StxScript source files"""
+
+    OPENERS = "{(["
+    CLOSERS = "})]"
+    MAX_BLANK_LINES = 2
 
     def __init__(self, config: FormatterConfig = None):
         self.config = config or FormatterConfig()
@@ -53,25 +61,28 @@ class StxScriptFormatter:
             grammar_content = f.read()
 
         self.parser = Lark(grammar_content, start='start', parser='lalr')
-        self.current_indent = 0
-        self.in_function_params = False
-        self.pending_blank_lines = 0
 
     def format(self, source_code: str) -> str:
-        """Format StxScript source code"""
+        """Format StxScript source code.
+
+        Raises FormatterError if the source does not parse, or if the
+        formatted text would not parse to the same tree as the source.
+        """
         try:
-            # Parse the source code into an AST
-            tree = self.parser.parse(source_code)
-
-            # Apply formatting transformations
-            formatter = FormattingTransformer(self.config)
-            formatted_tree = formatter.transform(tree)
-
-            # Convert back to formatted string
-            return self._tree_to_string(formatted_tree)
-
+            original_tree = self.parser.parse(source_code)
         except Exception as e:
-            raise FormatterError(f"Failed to format code: {str(e)}")
+            raise FormatterError(f"Cannot format code that does not parse: {e}")
+
+        formatted = self._reindent(source_code)
+
+        try:
+            formatted_tree = self.parser.parse(formatted)
+        except Exception as e:
+            raise FormatterError(f"Formatting would break the code, left unchanged: {e}")
+        if formatted_tree != original_tree:
+            raise FormatterError("Formatting would change the code, left unchanged")
+
+        return formatted
 
     def format_file(self, file_path: str, in_place: bool = False) -> str:
         """Format a StxScript file"""
@@ -86,325 +97,88 @@ class StxScriptFormatter:
 
         return formatted_code
 
-    def _tree_to_string(self, tree: Tree) -> str:
-        """Convert formatted AST back to string representation"""
-        formatter = StringFormatter(self.config)
-        return formatter.format_tree(tree)
+    def _indent_unit(self) -> str:
+        return "\t" if self.config.use_tabs else " " * self.config.indent_size
 
+    def _reindent(self, source_code: str) -> str:
+        """Re-indent lines by bracket depth without touching any token."""
+        unit = self._indent_unit()
+        out: List[str] = []
+        depth = 0
+        in_string = False
+        in_block_comment = False
+        blank_run = 0
 
-class FormattingTransformer(Transformer):
-    """AST transformer that applies formatting rules"""
+        for line in source_code.splitlines():
+            depth_before = depth
+            continues_literal = in_string or in_block_comment
+            leading_closers, depth, in_string, in_block_comment = self._scan(
+                line, depth, in_string, in_block_comment
+            )
 
-    def __init__(self, config: FormatterConfig):
-        super().__init__()
-        self.config = config
+            if continues_literal:
+                # The line continues a string literal or block comment: keep
+                # its leading whitespace, and keep trailing whitespace while
+                # it is still inside a string (it is part of the value).
+                out.append(line if in_string else line.rstrip())
+                blank_run = 0
+                continue
 
-    def start(self, items):
-        """Format the root of the program"""
-        formatted_items = []
+            text = line.lstrip() if in_string else line.strip()
+            if not text:
+                blank_run += 1
+                if out and blank_run <= self.MAX_BLANK_LINES:
+                    out.append("")
+                continue
 
-        for i, item in enumerate(items):
-            # Add blank lines before functions and traits
-            if self._is_function_or_trait(item):
-                if i > 0:  # Not the first item
-                    formatted_items.append(BlankLines(self.config.blank_lines_before_function))
+            blank_run = 0
+            out.append(unit * max(depth_before - leading_closers, 0) + text)
 
-            formatted_items.append(item)
+        while out and out[-1] == "":
+            out.pop()
+        return "\n".join(out) + "\n" if out else ""
 
-        return Tree('start', formatted_items)
+    def _scan(self, line: str, depth: int, in_string: bool,
+              in_block_comment: bool) -> Tuple[int, int, bool, bool]:
+        """Track bracket depth, string and comment state across one line.
 
-    def function_declaration(self, items):
-        """Format function declarations"""
-        decorators, function_keyword, name, params, return_type, body = self._extract_function_parts(items)
-
-        # Format the function signature
-        formatted_items = []
-
-        if decorators:
-            formatted_items.extend(decorators)
-
-        formatted_items.extend([function_keyword, name])
-
-        # Format parameters
-        if params:
-            formatted_items.append(FormattedParamList(params, self.config))
-        else:
-            formatted_items.append(Token('LPAR', '('))
-            formatted_items.append(Token('RPAR', ')'))
-
-        # Format return type
-        if return_type:
-            formatted_items.extend(return_type)
-
-        # Format body
-        formatted_items.append(FormattedBlock(body, self.config))
-
-        return Tree('function_declaration', formatted_items)
-
-    def variable_declaration(self, items):
-        """Format variable declarations"""
-        return Tree('variable_declaration', self._format_statement(items))
-
-    def assignment_statement(self, items):
-        """Format assignment statements"""
-        return Tree('assignment_statement', self._format_statement(items))
-
-    def if_statement(self, items):
-        """Format if statements"""
-        return Tree('if_statement', self._format_control_flow(items))
-
-    def expression(self, items):
-        """Format expressions with proper spacing"""
-        return Tree('expression', self._format_expression(items))
-
-    def _extract_function_parts(self, items):
-        """Extract parts of a function declaration for formatting"""
-        decorators = []
-        function_keyword = None
-        name = None
-        params = None
-        return_type = None
-        body = None
-
+        Returns the number of closing brackets that start the line, and the
+        depth and string/comment state at the end of the line.
+        """
+        leading_closers = 0
+        seen_code = in_string or in_block_comment
         i = 0
-        # Extract decorators
-        while i < len(items) and hasattr(items[i], 'data') and items[i].data == 'decorator':
-            decorators.append(items[i])
-            i += 1
-
-        # Extract function keyword and name
-        if i < len(items) and items[i] == 'function':
-            function_keyword = items[i]
-            i += 1
-
-        if i < len(items) and isinstance(items[i], Token):
-            name = items[i]
-            i += 1
-
-        # Extract parameters and return type
-        while i < len(items):
-            if hasattr(items[i], 'data') and items[i].data == 'parameter_list':
-                params = items[i]
-            elif hasattr(items[i], 'data') and items[i].data == 'block':
-                body = items[i]
+        while i < len(line):
+            char = line[i]
+            if in_block_comment:
+                if line.startswith("*/", i):
+                    in_block_comment = False
+                    i += 2
+                    continue
+            elif in_string:
+                if char == '"':
+                    in_string = False
+            elif line.startswith("//", i):
                 break
+            elif line.startswith("/*", i):
+                in_block_comment = True
+                seen_code = True
+                i += 2
+                continue
+            elif char == '"':
+                in_string = True
+                seen_code = True
+            elif char in self.OPENERS:
+                depth += 1
+                seen_code = True
+            elif char in self.CLOSERS:
+                depth = max(depth - 1, 0)
+                if not seen_code:
+                    leading_closers += 1
+            elif not char.isspace():
+                seen_code = True
             i += 1
-
-        return decorators, function_keyword, name, params, return_type, body
-
-    def _format_statement(self, items):
-        """Apply general statement formatting"""
-        formatted = []
-
-        for i, item in enumerate(items):
-            if isinstance(item, Token):
-                # Add spacing around operators
-                if item.type in ['ASSIGN', 'EQ_OP', 'COMP_OP', 'ADD_OP', 'MUL_OP'] and self.config.space_around_operators:
-                    if i > 0:
-                        formatted.append(SpaceToken())
-                    formatted.append(item)
-                    if i < len(items) - 1:
-                        formatted.append(SpaceToken())
-                else:
-                    formatted.append(item)
-            else:
-                formatted.append(item)
-
-        return formatted
-
-    def _format_control_flow(self, items):
-        """Format control flow statements"""
-        return items  # Basic implementation
-
-    def _format_expression(self, items):
-        """Format expressions with proper operator spacing"""
-        return items  # Basic implementation
-
-    def _is_function_or_trait(self, item):
-        """Check if an item is a function or trait declaration"""
-        return (hasattr(item, 'data') and
-                item.data in ['function_declaration', 'trait_declaration'])
-
-
-class StringFormatter:
-    """Converts formatted AST back to string with proper indentation and spacing"""
-
-    def __init__(self, config: FormatterConfig):
-        self.config = config
-        self.indent_level = 0
-        self.output = []
-        self.current_line = ""
-        self.at_line_start = True
-
-    def format_tree(self, tree: Tree) -> str:
-        """Convert the entire tree to formatted string"""
-        self.output = []
-        self.current_line = ""
-        self.indent_level = 0
-        self.at_line_start = True
-
-        self._format_node(tree)
-
-        # Add final line if needed
-        if self.current_line.strip():
-            self.output.append(self.current_line)
-
-        # Join lines and clean up
-        result = '\n'.join(self.output)
-
-        # Clean up extra blank lines
-        result = re.sub(r'\n\s*\n\s*\n', '\n\n', result)
-
-        # Ensure file ends with newline
-        if not result.endswith('\n'):
-            result += '\n'
-
-        return result
-
-    def _format_node(self, node):
-        """Format a single AST node"""
-        if isinstance(node, Tree):
-            self._format_tree_node(node)
-        elif isinstance(node, Token):
-            self._format_token(node)
-        elif isinstance(node, str):
-            self._add_text(node)
-        elif isinstance(node, (SpaceToken, BlankLines, FormattedParamList, FormattedBlock)):
-            self._format_special_node(node)
-
-    def _format_tree_node(self, tree: Tree):
-        """Format a tree node based on its type"""
-        if tree.data == 'start':
-            for child in tree.children:
-                self._format_node(child)
-
-        elif tree.data == 'function_declaration':
-            self._format_function(tree)
-
-        elif tree.data == 'block':
-            self._format_block(tree)
-
-        elif tree.data in ['variable_declaration', 'assignment_statement']:
-            self._format_statement(tree)
-
-        else:
-            # Default: format all children
-            for child in tree.children:
-                self._format_node(child)
-
-    def _format_function(self, tree: Tree):
-        """Format a function declaration"""
-        for child in tree.children:
-            self._format_node(child)
-
-    def _format_block(self, tree: Tree):
-        """Format a code block with proper indentation"""
-        self._add_text(' {')
-        self._new_line()
-        self._increase_indent()
-
-        for child in tree.children:
-            self._format_node(child)
-
-        self._decrease_indent()
-        self._add_indented_text('}')
-        self._new_line()
-
-    def _format_statement(self, tree: Tree):
-        """Format a statement"""
-        for child in tree.children:
-            self._format_node(child)
-        self._new_line()
-
-    def _format_token(self, token: Token):
-        """Format a single token"""
-        if token.type == 'SEMICOLON':
-            self._add_text(';')
-        elif token.type in ['LBRACE', 'RBRACE']:
-            # Handled by block formatting
-            pass
-        else:
-            self._add_text(str(token))
-
-    def _format_special_node(self, node):
-        """Format special formatting nodes"""
-        if isinstance(node, SpaceToken):
-            self._add_text(' ')
-        elif isinstance(node, BlankLines):
-            for _ in range(node.count):
-                self._new_line()
-        elif isinstance(node, FormattedParamList):
-            self._format_param_list(node)
-        elif isinstance(node, FormattedBlock):
-            self._format_node(node.block)
-
-    def _format_param_list(self, param_list):
-        """Format function parameter list"""
-        self._add_text('(')
-        # TODO: Implement parameter formatting
-        self._add_text(')')
-
-    def _add_text(self, text: str):
-        """Add text to current line"""
-        if self.at_line_start and text.strip():
-            self.current_line = self._get_indent() + text
-            self.at_line_start = False
-        else:
-            self.current_line += text
-
-    def _add_indented_text(self, text: str):
-        """Add indented text (forces new line first)"""
-        if not self.at_line_start:
-            self._new_line()
-        self._add_text(text)
-
-    def _new_line(self):
-        """Start a new line"""
-        if self.current_line.strip() or not self.output:
-            self.output.append(self.current_line)
-        self.current_line = ""
-        self.at_line_start = True
-
-    def _increase_indent(self):
-        """Increase indentation level"""
-        self.indent_level += 1
-
-    def _decrease_indent(self):
-        """Decrease indentation level"""
-        self.indent_level = max(0, self.indent_level - 1)
-
-    def _get_indent(self) -> str:
-        """Get current indentation string"""
-        if self.config.use_tabs:
-            return '\t' * self.indent_level
-        else:
-            return ' ' * (self.indent_level * self.config.indent_size)
-
-
-# Special formatting nodes
-class SpaceToken:
-    """Represents a space in the formatted output"""
-    pass
-
-
-class BlankLines:
-    """Represents blank lines in the formatted output"""
-    def __init__(self, count: int):
-        self.count = count
-
-
-class FormattedParamList:
-    """Represents a formatted parameter list"""
-    def __init__(self, params, config: FormatterConfig):
-        self.params = params
-        self.config = config
-
-
-class FormattedBlock:
-    """Represents a formatted code block"""
-    def __init__(self, block, config: FormatterConfig):
-        self.block = block
-        self.config = config
+        return leading_closers, depth, in_string, in_block_comment
 
 
 class FormatterError(Exception):
