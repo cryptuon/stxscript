@@ -59,6 +59,17 @@ balances.set(account, 1000u);
 (map-set balances account u1000)
 ```
 
+`insert` writes only when the key is not already present. It does not overwrite an existing entry:
+
+```typescript
+owners.insert(id, who);
+```
+
+**Generated Clarity:**
+```lisp
+(map-insert owners id who)
+```
+
 ### Deleting from Maps
 
 `delete` removes a key-value pair:

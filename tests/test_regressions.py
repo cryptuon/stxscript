@@ -147,6 +147,25 @@ class TestMapMethods(unittest.TestCase):
         self.assertIn("(map-set balances who amount)", result)
         self.assertNotIn("contract-call?", result)
 
+    def test_map_insert_statement_lowers_to_map_insert(self):
+        code = """
+        map owners<uint, principal>;
+
+        @public
+        function register(id: uint, who: principal): Response<bool, uint> {
+            owners.insert(id, who);
+            return ok(true);
+        }
+        """
+        expected = """(define-map owners uint principal)
+
+(define-public (register (id uint) (who principal))
+  (begin
+  (map-insert owners id who)
+  (ok true)
+  ))"""
+        self.assertEqual(self.transpiler.transpile(code).strip(), expected)
+
     def test_calls_on_non_maps_are_still_contract_calls(self):
         code = """
         @public
@@ -222,6 +241,36 @@ README_EXAMPLE_CLARITY = """(define-constant MAX_SUPPLY u1000000)
     (map-set balances account amount)
     (ok true)
     )))"""
+
+
+class TestProjectTemplates(unittest.TestCase):
+    """Every `stxscript new` template must transpile as generated (#37)."""
+
+    def test_every_template_transpiles(self):
+        from stxscript.scaffolding import TEMPLATES, create_project
+
+        for name, template in TEMPLATES.items():
+            with self.subTest(template=name), tempfile.TemporaryDirectory() as tmp:
+                project = Path(tmp) / f"demo-{name}"
+                create_project(project, name)
+                sources = sorted(project.rglob("*.stx"))
+                self.assertEqual(sources, [project / "src" / template.main_file])
+                result = StxScriptTranspiler().transpile(sources[0].read_text())
+                self.assertIn("(define-public ", result)
+                self.assertIn("(define-read-only ", result)
+
+    def test_new_command_points_at_the_generated_file(self):
+        from stxscript.cli import handle_new_command
+        from stxscript.scaffolding import TEMPLATES
+
+        for name, template in TEMPLATES.items():
+            with self.subTest(template=name), tempfile.TemporaryDirectory() as tmp:
+                args = Namespace(name=f"demo-{name}", path=tmp, template=name, verbose=False)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    handle_new_command(args)
+                self.assertIn(f"stxscript build src/{template.main_file}", out.getvalue())
+                self.assertTrue((Path(tmp) / f"demo-{name}" / "src" / template.main_file).is_file())
 
 
 class TestReadmeExample(unittest.TestCase):

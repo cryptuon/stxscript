@@ -110,8 +110,7 @@ StxScript (`stxscript` CLI, v0.3.x) is experimental and covers a subset of Clari
    `for`/`while`, `match`, the `string` and `list<T>` types, and generic functions. Reading a
    top-level `let` does not emit `var-get`.
 3. `this` compiles to `tx-sender`; `stx-transfer?`, `block-height` and hashing are not available.
-4. In v0.3.0, do not run `stxscript fmt` without `--check` (it corrupts files there) and do not
-   start from `stxscript new` templates (they do not parse in v0.3.0).
+4. In v0.3.0, do not run `stxscript fmt` without `--check` (it corrupts files there).
 5. Run `clarinet check` on the output if Clarinet is installed; otherwise say the Clarity is
    unchecked. Never deploy, sign or broadcast, and never handle keys or mnemonics.
 ```

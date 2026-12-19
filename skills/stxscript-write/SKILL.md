@@ -22,7 +22,6 @@ stxscript lint contract.stx --format json    # style/static warnings (exit 0 eve
 - `stxscript check` on a path with no `.stx` files prints `No .stx files found to check` and exits 0. Check the message, not only the exit code.
 - Warnings such as `Potential overflow in unsigned arithmetic` are printed for most `uint` arithmetic. They do not fail the build.
 - `stxscript fmt` only fixes indentation and whitespace, and leaves a file that does not parse unchanged (exit 1). The v0.3.0 release still has the old formatter, which rewrites files into unparseable text: on v0.3.0 use `--check` only, and if a file has become one line of run-together words, restore it from git (#36).
-- **Do not start from `stxscript new` templates.** In v0.3.0 the generated `src/*.stx` files do not parse (`map balances principal uint;`, `tx-sender`, `err(u"...")`). Start from the examples below or in the docs instead (#37).
 - `stxscript test` runs Python tests against a Python-side simulator, not a Clarity VM. It is not evidence that the Clarity works.
 
 ## Shape of a contract
@@ -52,7 +51,7 @@ function deposit(who: principal, amount: uint): Response<bool, uint> {
 - Names are converted to kebab-case (`balanceOf` -> `balance-of`); ALL_CAPS constants are kept as they are. `stxscript lint` suggests snake_case; ignore that warning, the generator handles camelCase.
 - Literals: `1u` is `uint`, `1` is `int`, `'SP...` is a principal, `"..."` a string, `true`/`false`.
 - Types: `int`, `uint`, `bool`, `principal`, `buffer<32>` (-> `(buff 32)`), `optional<T>`, `Response<T, E>`, `list<T>`, tuple types `{ a: uint, b: bool }`, `type Alias = uint;`.
-- Maps: `map m<K, V>;` then `m.get(k)` (-> `map-get?`), `m.set(k, v)`, `m.delete(k)`, `m.has(k)` (-> `is-some (map-get? ...)`).
+- Maps: `map m<K, V>;` then `m.get(k)` (-> `map-get?`), `m.set(k, v)`, `m.insert(k, v)` (-> `map-insert`, does not overwrite), `m.delete(k)`, `m.has(k)` (-> `is-some (map-get? ...)`).
 - Optional/Response: `x ?? d` -> `default-to`, `some(x)`, `none()`, `ok(x)`, `err(e)`, `try!(expr)`, `unwrap!(expr)`.
 - `this` compiles to `tx-sender`. There is no `txSender` or `tx-sender` identifier in StxScript yet.
 - Calls on an identifier that is not a declared map compile to `contract-call?`: `token.transfer(a, b)` -> `(contract-call? .token transfer a b)`.
@@ -78,7 +77,6 @@ Avoid these, or hand-write the Clarity for that part. Each has an open issue in 
 | `unwrap!(x)` / `x!` (#20) | a hard-coded error value (`(err u0)`, or `(err "Unwrap failed")` for `x!`) | `x ?? default`, or patch the error code |
 | Generic functions `<T>` (#12) | type parameters lowered to `int` | concrete types |
 | Stacks built-ins: `block-height`, `stx-transfer?`, hashing (#8, #26) | not available (`Undefined function`/`symbol`) | hand-written Clarity |
-| `m.insert(k, v);` as a statement (#38) | `map-set` (overwrites) rather than `map-insert` | check the output; patch to `map-insert` if insert-only semantics matter |
 | Tuple-typed `let` or tuple return types | `Type mismatch: cannot assign { ... } to { ... }` | return the fields separately, or patch the `.clar` |
 
 ## Debug loop

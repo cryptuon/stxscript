@@ -622,7 +622,7 @@ def handle_lint_command(args):
 
 def handle_new_command(args):
     """Handle the new project command."""
-    from .scaffolding import create_project
+    from .scaffolding import TEMPLATES, create_project
     try:
         project_path = Path(args.path) / args.name if args.path else Path(args.name)
 
@@ -631,10 +631,11 @@ def handle_new_command(args):
             sys.exit(1)
 
         create_project(project_path, args.template, args.verbose)
+        main_file = TEMPLATES[args.template].main_file
         print(f"✅ Created new StxScript project: {project_path}")
         print(f"\nGet started:")
         print(f"  cd {args.name}")
-        print(f"  stxscript build src/main.stx")
+        print(f"  stxscript build src/{main_file}")
 
     except Exception as e:
         print(f"Error creating project: {e}", file=sys.stderr)

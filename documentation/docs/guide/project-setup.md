@@ -17,14 +17,14 @@ Four templates are available:
 | Template | Description | Use Case |
 |----------|-------------|----------|
 | `basic` | Simple counter contract | Learning, general contracts |
-| `token` | SIP-010 fungible token | Fungible token contracts |
-| `nft` | SIP-009 NFT | Non-fungible token contracts |
-| `defi` | AMM/DeFi protocol | Decentralized finance |
+| `token` | Minimal fungible token ledger (not SIP-010 yet) | Starting point for a fungible token |
+| `nft` | Minimal NFT registry (not SIP-009 yet) | Starting point for an NFT |
+| `defi` | Minimal deposit vault | Starting point for a DeFi contract |
 
 ```bash
 stxscript new my-token --template token
 stxscript new my-nft --template nft
-stxscript new my-amm --template defi
+stxscript new my-vault --template defi
 ```
 
 ### Custom Directory
