@@ -186,6 +186,7 @@ while (condition) {
 |-----------|---------|
 | `map.get(key)` | `(map-get? map-name key)` |
 | `map.set(key, value)` | `(map-set map-name key value)` |
+| `map.insert(key, value)` | `(map-insert map-name key value)` |
 | `map.delete(key)` | `(map-delete map-name key)` |
 
 ## Variable Operations
