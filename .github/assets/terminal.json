@@ -1,0 +1,11 @@
+{
+  "title": "stxscript",
+  "cwd": "/tmp/stx-demo",
+  "env": {"PATH": "/tmp/stx-venv/bin:/usr/local/bin:/usr/bin:/bin"},
+  "steps": [
+    {"cmd": "# Scaffold a token contract from a template, then compile it to Clarity"},
+    {"cmd": "rm -rf my-token && stxscript new my-token --template token", "show": "stxscript new my-token --template token", "max_lines": 6},
+    {"cmd": "stxscript build my-token/src/token.stx my-token/token.clar", "max_lines": 4},
+    {"cmd": "grep -v '^$' my-token/token.clar", "max_lines": 22}
+  ]
+}
