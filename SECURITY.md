@@ -2,10 +2,10 @@
 
 ## Reporting a vulnerability
 
-Please report security problems privately. Do not open a public issue, discussion or pull request for them.
+StxScript is pre-launch. Security findings are tracked in **public issues** on purpose, so that fixes and discussion stay visible.
 
-1. **Preferred:** use GitHub private vulnerability reporting. Open the repository's **Security** tab and click **Report a vulnerability** (https://github.com/cryptuon/stxscript/security/advisories/new).
-2. **Fallback:** email **contact@cryptuon.com** if you cannot use GitHub.
+1. **Default:** open an issue with the `security` label: https://github.com/cryptuon/stxscript/issues/new
+2. **If a finding must stay private** (for example, it affects a contract someone has already deployed), use **[Report a vulnerability](https://github.com/cryptuon/stxscript/security/advisories/new)** instead, or email **contact@cryptuon.com** if you cannot use GitHub.
 
 Please include:
 
@@ -28,7 +28,7 @@ Generated Clarity that is simply rejected by `clarinet check` is a normal bug; p
 
 ## Coordinated disclosure
 
-We will work with you to confirm the issue, prepare a fix and agree on a disclosure date. Please give us a reasonable window before publishing details, and do not test against other people's contracts or funds.
+We will work with you to confirm the issue, prepare a fix and agree on a disclosure date. If you reported privately, please give us a reasonable window before publishing details, and do not test against other people's contracts or funds.
 
 ## Supported versions
 
