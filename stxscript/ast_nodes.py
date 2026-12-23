@@ -531,8 +531,9 @@ class ErrExpression(Expression):
 
 @dataclass
 class UnwrapExpression(Expression):
-    """Unwrap expression: unwrap!(expr)"""
+    """Unwrap expression: unwrap!(expr, fallback)"""
     expression: Expression = None
+    fallback: Optional[Expression] = None
 
 
 @dataclass
