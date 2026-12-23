@@ -293,5 +293,60 @@ class TestTranspilerIntegration(unittest.TestCase):
         self.assertIn('y', result2)
 
 
+
+class TestBuildStdinAndCheck(unittest.TestCase):
+    """Regression tests for build-from-stdin and --check suppression."""
+
+    def run_build(self, argv, source):
+        from stxscript.cli import main
+
+        stdout, stderr = StringIO(), StringIO()
+        with patch.object(sys, 'argv', argv), patch.object(
+            sys, 'stdin', StringIO(source)
+        ), patch.object(sys, 'stdout', stdout), patch.object(sys, 'stderr', stderr):
+            main()
+        return stdout.getvalue(), stderr.getvalue()
+
+    def test_build_from_stdin_writes_exact_clarity_to_stdout(self):
+        stdout, _ = self.run_build(
+            ['stxscript', 'build', '-'], 'const A: uint = 1;'
+        )
+        self.assertEqual(stdout.strip(), '(define-constant A u1)')
+
+    def test_verbose_progress_goes_to_stderr_not_stdout(self):
+        stdout, stderr = self.run_build(
+            ['stxscript', '--verbose', 'build', '-'], 'const A: uint = 1;'
+        )
+        self.assertEqual(stdout.strip(), '(define-constant A u1)')
+        self.assertIn('Reading from stdin...', stderr)
+        self.assertIn('Transpiling <stdin>...', stderr)
+        self.assertNotIn('Reading from stdin...', stdout)
+
+    def test_check_emits_no_clarity_and_preserves_existing_output(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = Path(tmpdir) / 'existing.clar'
+            output.write_text('sentinel\n', encoding='utf-8')
+            stdout, _ = self.run_build(
+                ['stxscript', 'build', '-', str(output), '--check'],
+                'const A: uint = 1;',
+            )
+            self.assertEqual(stdout, '')
+            self.assertEqual(output.read_text(encoding='utf-8'), 'sentinel\n')
+
+    def test_invalid_stdin_exits_nonzero_with_stderr_diagnostic(self):
+        from stxscript.cli import main
+
+        stdout, stderr = StringIO(), StringIO()
+        with patch.object(sys, 'argv', ['stxscript', 'build', '-']), patch.object(
+            sys, 'stdin', StringIO('const A: uint = ;')
+        ), patch.object(sys, 'stdout', stdout), patch.object(sys, 'stderr', stderr):
+            with self.assertRaises(SystemExit) as raised:
+                main()
+        self.assertNotEqual(raised.exception.code, 0)
+        self.assertEqual(stdout.getvalue(), '')
+        self.assertTrue(stderr.getvalue().strip())
+
+
+
 if __name__ == '__main__':
     unittest.main()
