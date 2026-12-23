@@ -11,6 +11,75 @@ from pathlib import Path
 
 import stxscript
 from stxscript import StxScriptTranspiler
+from stxscript.transpiler import SemanticError
+
+
+class TestIfGuards(unittest.TestCase):
+    def test_guard_before_write(self):
+        code = """
+        let t: uint = 0u;
+        @public
+        function mint(a: uint): Response<bool, uint> {
+            if (t + a > 100u) { return err(1u); }
+            t = t + a;
+            return ok(true);
+        }
+        """
+        expected = """(define-data-var t uint u0)
+
+(define-public (mint (a uint))
+  (begin
+  (asserts! (not (> (+ (var-get t) a) u100)) (err u1))
+  (var-set t (+ (var-get t) a))
+  (ok true)
+  ))"""
+        self.assertEqual(StxScriptTranspiler().transpile(code), expected)
+
+    def test_conditional_write_without_return(self):
+        code = """
+        let t: uint = 0u;
+        function f(b: bool): uint {
+            if (b) { t = 1u; }
+            return t;
+        }
+        """
+        expected = """(define-data-var t uint u0)
+
+(define-private (f (b bool))
+  (begin
+  (if b (begin
+    (var-set t u1)
+    true) false)
+  (var-get t)
+  ))"""
+        self.assertEqual(StxScriptTranspiler().transpile(code), expected)
+
+    def test_unsupported_returns(self):
+        for body in (
+            "return ok(true);",
+            "t = 1u; return err(1u);",
+            "if (b) { return err(1u); } else { return ok(true); }",
+        ):
+            with self.subTest(body=body):
+                code = f"""
+                let t: uint = 0u;
+                function f(b: bool): Response<bool, uint> {{
+                    if (b) {{ {body} }}
+                    return ok(false);
+                }}
+                """
+                with self.assertRaises(SemanticError) as caught:
+                    StxScriptTranspiler().transpile(code)
+                self.assertEqual(
+                    [error.message for error in caught.exception.errors],
+                    ["An if without else can only return early with a single return err(...);"],
+                )
+
+    def test_final_if_requires_else(self):
+        code = "function f(b: bool): uint { if (b) { return 1u; } }"
+        with self.assertRaises(SemanticError) as caught:
+            StxScriptTranspiler().transpile(code)
+        self.assertEqual(caught.exception.errors[0].message, "A final if requires an else branch")
 
 
 class TestReadOnlyDecorator(unittest.TestCase):

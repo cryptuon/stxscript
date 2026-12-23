@@ -92,7 +92,7 @@ Construct by construct:
 | top-level `let`, read and assigned | `define-data-var`, `var-get`, `var-set` | ✅ works |
 | `this` | `tx-sender` | ✅ works |
 | `let` / `const` inside a function | should be a `let` binding | 🚧 in progress |
-| `if` without `else`, then more statements | needs `asserts!` | 🚧 in progress |
+| `if` without `else`, then more statements | only a single `return err(...);` can return early | 🚧 in progress |
 | `for` / `while` | lowered to `fold` over an inline lambda (invalid) | 🚧 in progress |
 | `match` | arms are dropped | 🚧 in progress |
 | generic type parameters | lowered to `int` | 🚧 in progress ([#12](https://github.com/cryptuon/stxscript/issues/12)) |
@@ -233,9 +233,9 @@ See the [org-wide contributors wall](https://github.com/cryptuon/.github/blob/ma
 StxScript compiles a growing subset of Clarity. Being specific about what it does *not* do yet is part of keeping the generated output audit-ready:
 
 - **Clarity feature coverage is partial.** Constants, maps (`get`/`set`/`delete`), read-only/public/private functions, if/else with returns on both branches, Response/Optional helpers, traits and bitwise operators generate the Clarity you would expect.
+- **Guards.** Before more statements, `if (cond) { return err(x); }` lowers to `(asserts! (not cond) (err x))`. Other early returns and a final `if` require an explicit `else`.
 - **Known invalid output (in progress).** These parse but currently produce Clarity that `clarinet check` rejects or that means something different:
   - `let`/`const` inside a function emit `define-data-var` / `define-constant` instead of a `let` binding;
-  - an `if` without `else` followed by more statements does not return early (Clarity has no early return; this needs `asserts!`);
   - `for`/`while` lower to `fold` over an inline `lambda`, which Clarity does not have;
   - `match` keeps only the subject and drops the arms;
   - generic type parameters are lowered to `int`.

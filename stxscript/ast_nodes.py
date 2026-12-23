@@ -276,6 +276,14 @@ class IfStatement(Statement):
     then_block: Block = None
     else_block: Optional[Union[Block, 'IfStatement']] = None
 
+    def guard_error(self) -> Optional["ErrExpression"]:
+        """Recognize only a bare if whose entire body is return err(...)."""
+        if self.else_block is None and len(self.then_block.statements) == 1:
+            stmt = self.then_block.statements[0]
+            if isinstance(stmt, ReturnStatement) and isinstance(stmt.expression, ErrExpression):
+                return stmt.expression
+        return None
+
 
 @dataclass
 class ForStatement(Statement):
