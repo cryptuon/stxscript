@@ -9,7 +9,8 @@ StxScript has a static type system that maps directly to Clarity's type system. 
 | `int` | `int` | Signed 128-bit integer | `-42` |
 | `uint` | `uint` | Unsigned 128-bit integer | `42u` |
 | `bool` | `bool` | Boolean | `true`, `false` |
-| `string` | `(string-utf8 N)` | UTF-8 string | `"hello"` |
+| `string<N>` | `(string-ascii N)` | ASCII string | `"hello"` |
+| `utf8<N>` | `(string-utf8 N)` | UTF-8 string | `"hello"` |
 | `principal` | `principal` | Stacks address | `tx-sender` |
 | `buffer<N>` | `(buff N)` | Fixed-size byte buffer | `0x1234` |
 
@@ -45,15 +46,20 @@ let complete: boolean = false;  // 'boolean' also works
 
 ### String Literals
 
-Strings are UTF-8 encoded. The Clarity output includes the string length:
+Use `string<N>` for ASCII or `utf8<N>` for UTF-8. Both require a maximum
+length in characters. The compiler rejects bare `string` and literals longer
+than the declared maximum. Write `\"` for a quote and `\\` for a backslash.
 
 ```typescript
-let name: string = "Hello";
+let greeting: string<32> = "Hello";
+let label: utf8<16> = "Hi";
 ```
 
 **Generated Clarity:**
 ```lisp
-(define-data-var name (string-utf8 5) u"Hello")
+(define-data-var greeting (string-ascii 32) "Hello")
+
+(define-data-var label (string-utf8 16) u"Hi")
 ```
 
 ### Principal Literals
@@ -116,14 +122,14 @@ See [Error Handling](error-handling.md) for unwrapping optionals.
 Represents a success or failure result. Every public function in Clarity must return a Response:
 
 ```typescript
-let success: Response<uint, string> = ok(100u);
-let failure: Response<uint, string> = err("failed");
+let success: Response<uint, string<32>> = ok(100u);
+let failure: Response<uint, string<32>> = err("failed");
 ```
 
 **Generated Clarity:**
 ```lisp
 (ok u100)
-(err u"failed")
+(err "failed")
 ```
 
 The first type parameter is the success type, the second is the error type.
@@ -134,13 +140,13 @@ Fixed-length sequences of values of the same type:
 
 ```typescript
 let numbers: List<uint> = [1u, 2u, 3u];
-let names: List<string> = ["Alice", "Bob"];
+let names: List<string<32>> = ["Alice", "Bob"];
 ```
 
 **Generated Clarity:**
 ```lisp
 (list u1 u2 u3)
-(list u"Alice" u"Bob")
+(list "Alice" "Bob")
 ```
 
 ### Tuple
@@ -148,13 +154,13 @@ let names: List<string> = ["Alice", "Bob"];
 Named field collections (similar to structs or objects):
 
 ```typescript
-let user: { name: string, age: uint } = { name: "Alice", age: 30u };
+let user: { name: utf8<5>, age: uint } = { name: "Alice", age: 30u };
 ```
 
 Access fields with dot notation:
 
 ```typescript
-let userName: string = user.name;
+let userName: utf8<5> = user.name;
 let userAge: uint = user.age;
 ```
 
@@ -225,7 +231,7 @@ Generic type parameters are resolved at the call site:
 
 ```typescript
 let x = identity<uint>(42u);
-let p = pair<uint, string>(1u, "hello");
+let p = pair<uint, string<32>>(1u, "hello");
 ```
 
 ## Type Inference
@@ -235,7 +241,7 @@ StxScript can infer types from literal values:
 ```typescript
 let count = 42u;      // Inferred as uint
 let active = true;    // Inferred as bool
-let name = "Token";   // Inferred as string
+let name: string<16> = "Token";
 ```
 
 Explicit type annotations are recommended for clarity and documentation, but not always required.

@@ -21,7 +21,7 @@ Search the output for these, each a known gap in v0.3.0 (see the `stxscript-writ
 - A top-level data var referenced by bare name instead of `(var-get name)` (#3).
 - `lambda` or `fold` produced from a `for`/`while` loop (#6).
 - `(match x)` with no arms (#7).
-- Bare `string` as a type (#16) or `(list T)` without a maximum length (#17).
+- `(list T)` without a maximum length (#17).
 - `int` where the source had a generic type parameter (#12), or where an untyped local `let` held a `uint`.
 
 If Clarinet is installed, add the contract to a Clarinet project and run `clarinet check`; report its output verbatim. If it is not installed, say the output was only inspected by eye.

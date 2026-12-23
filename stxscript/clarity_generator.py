@@ -9,7 +9,7 @@ from .ast_nodes import (
     # Base
     Node, SourceLocation,
     # Types
-    Type, SimpleType, BufferType, ListType, OptionalType, ResponseType, MapType, TupleType, TypeParameter,
+    Type, SimpleType, StringType, BufferType, ListType, OptionalType, ResponseType, MapType, TupleType, TypeParameter,
     # Program and declarations
     Program, Decorator, Parameter, Block,
     FunctionDeclaration, VariableDeclaration, ConstantDeclaration,
@@ -128,6 +128,9 @@ class ClarityGenerator:
 
     def generate_SimpleType(self, node: SimpleType) -> str:
         return node.name
+
+    def generate_StringType(self, node: StringType) -> str:
+        return f"(string-{node.encoding} {node.size})"
 
     def generate_BufferType(self, node: BufferType) -> str:
         """Generate buffer type with size: (buff N)"""
@@ -475,7 +478,12 @@ class ClarityGenerator:
         return f"u{node.value}"
 
     def generate_StringLiteral(self, node: StringLiteral) -> str:
-        return f'"{node.value}"'
+        prefix = "u" if node.encoding == "utf8" else ""
+        value = node.value.replace("\\", "\\\\").replace('"', '\\"')
+        value = value.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+        if prefix:
+            value = "".join(c if c.isascii() else f"\\u{{{ord(c):x}}}" for c in value)
+        return f'{prefix}"{value}"'
 
     def generate_BooleanLiteral(self, node: BooleanLiteral) -> str:
         return 'true' if node.value else 'false'

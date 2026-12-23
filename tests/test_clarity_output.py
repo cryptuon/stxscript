@@ -50,7 +50,7 @@ class TestClarityVariables(unittest.TestCase):
 
     def test_string_variable_format(self):
         """String variables should have correct format."""
-        code = 'let name: string = "hello";'
+        code = 'let name: string<32> = "hello";'
         result = self.transpiler.transpile(code)
 
         self.assertIn("define-data-var name", result)
@@ -241,7 +241,7 @@ class TestClarityTypes(unittest.TestCase):
     def test_response_type(self):
         """Response types should generate ok/err expressions."""
         code = """
-        function test(): Response<bool, string> {
+        function test(): Response<bool, string<32>> {
             return ok(true);
         }
         """

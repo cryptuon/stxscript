@@ -3,6 +3,8 @@ StxScript AST Builder
 Transforms Lark parse tree into StxScript AST nodes
 """
 
+import json
+
 from lark import Transformer, Token, Tree
 from typing import List, Optional, Any
 
@@ -10,7 +12,7 @@ from .ast_nodes import (
     # Base and location
     SourceLocation, Node,
     # Types
-    Type, SimpleType, BufferType, ListType, OptionalType, ResponseType, MapType, TupleType, TypeParameter,
+    Type, SimpleType, StringType, BufferType, ListType, OptionalType, ResponseType, MapType, TupleType, TypeParameter,
     # Program and declarations
     Program, Decorator, Parameter, Block,
     FunctionDeclaration, VariableDeclaration, ConstantDeclaration,
@@ -557,8 +559,10 @@ class ASTBuilder(Transformer):
     def bool_type(self, items) -> SimpleType:
         return SimpleType(name="bool")
 
-    def string_type(self, items) -> SimpleType:
-        return SimpleType(name="string")
+    def string_type(self, items) -> StringType:
+        encoding = "utf8" if items[0] == "utf8" else "ascii"
+        size = int(items[1]) if len(items) > 1 else None
+        return StringType(encoding=encoding, size=size)
 
     def buffer_type(self, items) -> BufferType:
         return BufferType(name="buffer", size=None)
@@ -1121,8 +1125,7 @@ class ASTBuilder(Transformer):
 
     def string_literal(self, items) -> StringLiteral:
         """Parse string literal"""
-        value = str(items[0])[1:-1] if items else ""  # Remove quotes
-        return StringLiteral(value=value)
+        return StringLiteral(value=json.loads(items[0], strict=False))
 
     def boolean_literal(self, items) -> BooleanLiteral:
         """Parse boolean literal"""

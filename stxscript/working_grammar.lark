@@ -8,7 +8,7 @@
 // Literals (higher priority first)
 UINTEGER.3: /[0-9]+u/
 INTEGER.2: /-?[0-9]+/
-STRING: /"[^"]*"/
+STRING: /"([^"\\]|\\.)*"/
 BOOLEAN.3: "true" | "false"
 PRINCIPAL.2: /'[A-Z0-9]+(\.[a-zA-Z][a-zA-Z0-9_-]*)*/
 
@@ -17,7 +17,7 @@ BOOL_TYPE.2: "bool"
 INT_TYPE.2: "int"
 UINT_TYPE.2: "uint"
 BOOLEAN_TYPE.2: "boolean"
-STRING_TYPE.2: "string"
+STRING_TYPE.2: "string" | "utf8"
 BUFFER_TYPE.2: "buffer"
 PRINCIPAL_TYPE.2: "principal"
 RESPONSE.2: "Response"
@@ -183,7 +183,7 @@ simple_type: INT_TYPE -> int_type
            | UINT_TYPE -> uint_type
            | BOOL_TYPE -> bool_type
            | BOOLEAN_TYPE -> bool_type
-           | STRING_TYPE -> string_type
+           | STRING_TYPE ("<" INTEGER ">")? -> string_type
            | BUFFER_TYPE "<" INTEGER ">" -> sized_buffer_type
            | BUFFER_TYPE -> buffer_type
            | PRINCIPAL_TYPE -> principal_type

@@ -43,12 +43,12 @@ class TestStxScriptTranspiler(unittest.TestCase):
     def test_public_function_declaration(self):
         stxscript = """
         @public
-        function greet(name: string): Response<bool, string> {
+        function greet(name: string<32>): Response<bool, string<32>> {
             return ok(true);
         }
         """
         expected_clarity = """
-        (define-public (greet (name string))
+        (define-public (greet (name (string-ascii 32)))
           (ok true))
         """
         self.assert_transpile(stxscript, expected_clarity)
@@ -61,7 +61,7 @@ class TestStxScriptTranspiler(unittest.TestCase):
     def test_trait_declaration(self):
         stxscript = """
         trait TokenTrait {
-            transfer(from: principal, to: principal, amount: uint): Response<bool, string>;
+            transfer(from: principal, to: principal, amount: uint): Response<bool, string<32>>;
         }
         """
         # Generate and check structure
@@ -74,7 +74,7 @@ class TestStxScriptTranspiler(unittest.TestCase):
     def test_contract_declaration(self):
         stxscript = """
         trait TokenTrait {
-            transfer(from: principal, to: principal, amount: uint): Response<bool, string>;
+            transfer(from: principal, to: principal, amount: uint): Response<bool, string<32>>;
         }
 
         @contract
@@ -83,7 +83,7 @@ class TestStxScriptTranspiler(unittest.TestCase):
             balances: Map<principal, uint> = new Map<principal, uint>();
 
             @public
-            function transfer(from: principal, to: principal, amount: uint): Response<bool, string> {
+            function transfer(from: principal, to: principal, amount: uint): Response<bool, string<32>> {
                 return ok(true);
             }
         }

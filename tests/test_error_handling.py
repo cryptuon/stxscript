@@ -41,7 +41,7 @@ class TestMultiErrorReporting(unittest.TestCase):
         """Multiple type errors should all be reported."""
         code = """
         let a: int = "hello";
-        let b: string = 42;
+        let b: string<32> = 42;
         let c: bool = "not a bool";
         """
         with self.assertRaises(SemanticError) as context:
@@ -54,7 +54,7 @@ class TestMultiErrorReporting(unittest.TestCase):
         """Different types of errors should be collected together."""
         code = """
         let x: int = undefined_var;
-        let x: string = "duplicate";
+        let x: string<32> = "duplicate";
         """
         with self.assertRaises(SemanticError) as context:
             self.transpiler.transpile(code)
