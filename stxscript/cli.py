@@ -778,7 +778,7 @@ def handle_doc_command(args):
 def handle_test_command(args):
     """Handle the test command."""
     try:
-        from .testing import run_tests, TestRunner
+        from .testing import run_tests
 
         test_path = Path(args.path)
 
@@ -787,10 +787,10 @@ def handle_test_command(args):
             sys.exit(1)
 
         if args.verbose:
-            print(f"Running tests from {test_path}...")
+            print(f"Running tests from {test_path}...", file=sys.stderr if args.json else sys.stdout)
 
         # Run the tests
-        success = run_tests(str(test_path), args.pattern)
+        success = run_tests(str(test_path), args.pattern, json_output=args.json)
 
         if not success:
             sys.exit(1)

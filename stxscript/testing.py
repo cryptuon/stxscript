@@ -12,6 +12,7 @@ import os
 import sys
 import json
 import time
+from contextlib import nullcontext, redirect_stdout
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Any, Callable, Union
 from pathlib import Path
@@ -508,13 +509,14 @@ class CoverageTracker:
 # CLI INTEGRATION
 # =============================================================================
 
-def run_tests(test_dir: str, pattern: str = "test_*.py") -> bool:
+def run_tests(test_dir: str, pattern: str = "test_*.py", *, json_output: bool = False) -> bool:
     """
     Run all tests in a directory.
 
     Args:
         test_dir: Directory containing test files
         pattern: File pattern for test files
+        json_output: Emit one JSON report instead of the text summary
 
     Returns:
         True if all tests passed
@@ -526,22 +528,27 @@ def run_tests(test_dir: str, pattern: str = "test_*.py") -> bool:
     runner = TestRunner()
     test_classes = []
 
-    for file_path in test_files:
-        # Load the module
-        spec = importlib.util.spec_from_file_location("test_module", file_path)
-        if spec and spec.loader:
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
+    # Keep suite imports and user test output off the JSON report stream.
+    with redirect_stdout(sys.stderr) if json_output else nullcontext():
+        for file_path in test_files:
+            # Load the module
+            spec = importlib.util.spec_from_file_location("test_module", file_path)
+            if spec and spec.loader:
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
 
-            # Find test classes
-            for name in dir(module):
-                obj = getattr(module, name)
-                if (isinstance(obj, type) and
-                    issubclass(obj, ContractTestCase) and
-                    obj != ContractTestCase):
-                    test_classes.append(obj)
+                # Find test classes
+                for name in dir(module):
+                    obj = getattr(module, name)
+                    if (isinstance(obj, type) and
+                        issubclass(obj, ContractTestCase) and
+                        obj != ContractTestCase):
+                        test_classes.append(obj)
 
-    runner.run_all(test_classes)
+        runner.run_all(test_classes)
+    if json_output:
+        print(runner.to_json())
+        return all(suite.failed == 0 for suite in runner.suites)
     return runner.print_results()
 
 
