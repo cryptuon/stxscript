@@ -142,7 +142,7 @@ class ClarityGenerator:
 
     def generate_ListType(self, node: ListType) -> str:
         elem = self.generate(node.element_type) if node.element_type else "int"
-        return f"(list {elem})"
+        return f"(list {node.max_len} {elem})"
 
     def generate_OptionalType(self, node: OptionalType) -> str:
         inner = self.generate(node.value_type) if node.value_type else "int"
@@ -551,10 +551,14 @@ class ClarityGenerator:
     def generate_IndexExpression(self, node: IndexExpression) -> str:
         obj = self.generate(node.object)
         idx = self.generate(node.index)
-        return f"(element-at {obj} {idx})"
+        if isinstance(node.index, IntegerLiteral):
+            idx = f"u{idx}"
+        return f"(element-at? {obj} {idx})"
 
     def generate_MemberExpression(self, node: MemberExpression) -> str:
         obj = self.generate(node.object)
+        if node.is_sequence_length:
+            return f"(len {obj})"
         prop = to_kebab_case(node.property)
         return f"(get {prop} {obj})"
 

@@ -79,7 +79,7 @@ class TestParserRobustness(unittest.TestCase):
     def test_list_literals(self, numbers):
         """List literals should transpile to Clarity lists."""
         items = ", ".join(str(n) for n in numbers)
-        code = f"let nums: list<int> = [{items}];"
+        code = f"let nums: list<int, 10> = [{items}];"
         result = self.transpiler.transpile(code)
         self.assertIn("list", result)
 

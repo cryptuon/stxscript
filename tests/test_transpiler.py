@@ -100,10 +100,10 @@ class TestStxScriptTranspiler(unittest.TestCase):
 
     def test_list_operations(self):
         stxscript = """
-        let myList: list<int> = [1, 2, 3];
+        let myList: list<int, 3> = [1, 2, 3];
         """
         expected_clarity = """
-        (define-data-var my-list (list int) (list 1 2 3))
+        (define-data-var my-list (list 3 int) (list 1 2 3))
         """
         self.assert_transpile(stxscript, expected_clarity)
 

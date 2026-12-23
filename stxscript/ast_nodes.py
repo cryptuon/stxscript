@@ -77,12 +77,13 @@ class BufferType(Type):
 
 @dataclass
 class ListType(Type):
-    """List type: list<T>"""
+    """List type: list<T, N>"""
     element_type: 'Type' = None
+    max_len: int = 0
 
     def __post_init__(self):
         if self.element_type and not self.name:
-            self.name = f"list<{self.element_type.name}>"
+            self.name = f"list<{self.element_type.name}, {self.max_len}>"
 
 
 @dataclass
@@ -435,6 +436,7 @@ class MemberExpression(Expression):
     """Member access: object.property"""
     object: Expression = None
     property: str = ""
+    is_sequence_length: bool = False
 
 
 @dataclass
