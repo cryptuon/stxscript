@@ -28,7 +28,7 @@ If Clarinet is installed, add the contract to a Clarinet project and run `clarin
 
 ## 3. Does it mean what the source says?
 
-- **Guards:** every `if (...) { return err(...); }` without an `else` loses its early return (#4); the following code runs anyway. In the output, each guard must be an `if` whose other branch contains the rest of the function, or an `asserts!`.
+- **Guards:** check that a bare `if (cond) { return err(x); }` before more statements emits `(asserts! (not cond) (err x))` before any guarded writes. Other early returns require an explicit `else` containing the remaining code.
 - **Public functions** must return a `(response ...)` on every path. Look for branches that return a bare value.
 - **Unwraps:** `unwrap!`/`x!` use a hard-coded error (#20). Check that callers can tell failures apart.
 - **Read-only functions** must not write state (`var-set`, `map-set`, `map-delete`); StxScript does not reject this yet (#25).
