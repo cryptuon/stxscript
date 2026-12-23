@@ -265,7 +265,7 @@ class TestSemanticAnalyzer(unittest.TestCase):
     def test_list_operations_valid(self):
         """List operations should type check correctly."""
         code = """
-        let myList: list<int> = [1, 2, 3];
+        let myList: list<int, 3> = [1, 2, 3];
         """
         self.assert_no_errors(code)
 

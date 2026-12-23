@@ -130,17 +130,16 @@ The first type parameter is the success type, the second is the error type.
 
 ### List
 
-Fixed-length sequences of values of the same type:
+Use `list<T, N>` for up to `N` values of type `T`. The maximum length is required.
+Indexing returns `optional<T>` and `.length` returns the current count as a `uint`.
 
 ```typescript
-let numbers: List<uint> = [1u, 2u, 3u];
-let names: List<string> = ["Alice", "Bob"];
+let numbers: list<uint, 10> = [1u, 2u, 3u];
 ```
 
-**Generated Clarity:**
+**Generated Clarity**
 ```lisp
-(list u1 u2 u3)
-(list u"Alice" u"Bob")
+(define-data-var numbers (list 10 uint) (list u1 u2 u3))
 ```
 
 ### Tuple
@@ -204,7 +203,7 @@ You can alias complex types:
 ```typescript
 type TokenResult = Response<bool, uint>;
 type MaybeAmount = Optional<uint>;
-type Balances = List<uint>;
+type Balances = list<uint, 10>;
 ```
 
 ## Generics

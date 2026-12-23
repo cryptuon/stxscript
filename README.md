@@ -96,7 +96,7 @@ Construct by construct:
 | `for` / `while` | lowered to `fold` over an inline lambda (invalid) | 🚧 in progress |
 | `match` | arms are dropped | 🚧 in progress |
 | generic type parameters | lowered to `int` | 🚧 in progress ([#12](https://github.com/cryptuon/stxscript/issues/12)) |
-| `string`, `list<T>` | need `string-ascii`/`string-utf8` and a max length | 🚧 in progress ([#16](https://github.com/cryptuon/stxscript/issues/16), [#17](https://github.com/cryptuon/stxscript/issues/17)) |
+| `string`, `list<T>` | need `string-ascii`/`string-utf8` and a max length (write `list<T, N>` for lists) | 🚧 in progress ([#16](https://github.com/cryptuon/stxscript/issues/16), [#17](https://github.com/cryptuon/stxscript/issues/17)) |
 | `contract-caller`, `block-height`, `stx-transfer?` | other Stacks built-ins | 📋 planned |
 
 ## Example

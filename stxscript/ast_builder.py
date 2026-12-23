@@ -594,14 +594,9 @@ class ASTBuilder(Transformer):
         return OptionalType(name="", value_type=value_type or SimpleType(name="unknown"))
 
     def list_type(self, items) -> ListType:
-        """Parse list<T>"""
-        # Skip tokens (like LIST keyword), find the Type
-        element_type = None
-        for item in items:
-            if isinstance(item, Type):
-                element_type = item
-                break
-        return ListType(name="", element_type=element_type or SimpleType(name="unknown"))
+        """Parse list<T, N>"""
+        _, element_type, max_len = items
+        return ListType(element_type=element_type, max_len=int(max_len))
 
     def map_type(self, items) -> MapType:
         """Parse Map<K, V>"""
@@ -783,6 +778,9 @@ class ASTBuilder(Transformer):
                 args = item
 
         return {'type': 'method_call', 'method': method or 'unknown', 'arguments': args}
+
+    def identifier_member(self, items) -> MemberExpression:
+        return MemberExpression(object=self.identifier(items), property=str(items[1]))
 
     def member_access(self, items) -> dict:
         """Member access marker"""
