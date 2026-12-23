@@ -309,13 +309,13 @@ class TestBuildStdinAndCheck(unittest.TestCase):
 
     def test_build_from_stdin_writes_exact_clarity_to_stdout(self):
         stdout, _ = self.run_build(
-            ['stxscript', 'build', '-'], 'const A: uint = 1;'
+            ['stxscript', 'build', '-'], 'const A: uint = 1u;'
         )
         self.assertEqual(stdout.strip(), '(define-constant A u1)')
 
     def test_verbose_progress_goes_to_stderr_not_stdout(self):
         stdout, stderr = self.run_build(
-            ['stxscript', '--verbose', 'build', '-'], 'const A: uint = 1;'
+            ['stxscript', '--verbose', 'build', '-'], 'const A: uint = 1u;'
         )
         self.assertEqual(stdout.strip(), '(define-constant A u1)')
         self.assertIn('Reading from stdin...', stderr)
@@ -328,7 +328,7 @@ class TestBuildStdinAndCheck(unittest.TestCase):
             output.write_text('sentinel\n', encoding='utf-8')
             stdout, _ = self.run_build(
                 ['stxscript', 'build', '-', str(output), '--check'],
-                'const A: uint = 1;',
+                'const A: uint = 1u;',
             )
             self.assertEqual(stdout, '')
             self.assertEqual(output.read_text(encoding='utf-8'), 'sentinel\n')
