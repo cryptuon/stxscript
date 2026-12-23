@@ -30,7 +30,7 @@ If Clarinet is installed, add the contract to a Clarinet project and run `clarin
 
 - **Guards:** every `if (...) { return err(...); }` without an `else` loses its early return (#4); the following code runs anyway. In the output, each guard must be an `if` whose other branch contains the rest of the function, or an `asserts!`.
 - **Public functions** must return a `(response ...)` on every path. Look for branches that return a bare value.
-- **Unwraps:** `unwrap!`/`x!` use a hard-coded error (#20). Check that callers can tell failures apart.
+- **Unwraps:** Check that `x!` and `unwrapPanic(x)` should abort on failure. Check the early returns in `unwrap!(x, fallback)` and `unwrapErr(x, fallback)`.
 - **Read-only functions** must not write state (`var-set`, `map-set`, `map-delete`); StxScript does not reject this yet (#25).
 - **Caller identity:** `this` compiles to `tx-sender`. Check whether the contract should use `contract-caller` instead; StxScript cannot emit it.
 

@@ -169,6 +169,15 @@ class ASTSemanticAnalyzer(ASTVisitor):
     # Built-in types
     BUILTIN_TYPES = {"int", "uint", "bool", "boolean", "string", "buffer", "principal"}
 
+    UNWRAP_INPUTS = {
+        "isSome": (OptionalType,),
+        "isNone": (OptionalType,),
+        "isOk": (ResponseType,),
+        "isErr": (ResponseType,),
+        "unwrapErr": (ResponseType,),
+        "unwrapPanic": (OptionalType, ResponseType),
+    }
+
     # Arithmetic operators
     ARITHMETIC_OPS = {"+", "-", "*", "/", "%", "**"}
 
@@ -309,6 +318,14 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         return False
 
+    def _unwrap_type(self, expr: Node, error: bool = False) -> Optional[Type]:
+        source = self.resolve_type_alias(self.infer_type(expr))
+        if isinstance(source, OptionalType):
+            return source.value_type
+        if isinstance(source, ResponseType):
+            return source.err_type if error else source.ok_type
+        return source
+
     def infer_type(self, expr: Node) -> Optional[Type]:
         """Infer the type of an expression."""
         if expr is None:
@@ -390,18 +407,17 @@ class ASTSemanticAnalyzer(ASTVisitor):
                 return expr_type.value_type
             return expr_type
 
-        if isinstance(expr, ForceUnwrap):
-            expr_type = self.infer_type(expr.expression)
-            if isinstance(expr_type, OptionalType):
-                return expr_type.value_type
-            return expr_type
-
         if isinstance(expr, CallExpression):
             callee_name = expr.callee if isinstance(expr.callee, str) else getattr(expr.callee, 'name', None)
             if callee_name:
                 symbol = self.symbols.lookup(callee_name)
                 if symbol and symbol.return_type:
                     return symbol.return_type
+                if callee_name in self.UNWRAP_INPUTS:
+                    if callee_name.startswith("is"):
+                        return SimpleType(name="bool")
+                    if expr.arguments:
+                        return self._unwrap_type(expr.arguments[0], callee_name == "unwrapErr")
             return None
 
         if isinstance(expr, MethodCallExpression):
@@ -431,13 +447,8 @@ class ASTSemanticAnalyzer(ASTVisitor):
         if isinstance(expr, GroupedExpression):
             return self.infer_type(expr.expression)
 
-        if isinstance(expr, (UnwrapExpression, TryExpression)):
-            expr_type = self.infer_type(expr.expression)
-            if isinstance(expr_type, (OptionalType, ResponseType)):
-                if isinstance(expr_type, OptionalType):
-                    return expr_type.value_type
-                return expr_type.ok_type
-            return expr_type
+        if isinstance(expr, (ForceUnwrap, UnwrapExpression, TryExpression)):
+            return self._unwrap_type(expr.expression)
 
         if isinstance(expr, ThisExpression):
             # 'this' refers to current class
@@ -1001,6 +1012,20 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         if callee_name:
             symbol = self.symbols.lookup(callee_name)
+            if not symbol and callee_name in self.UNWRAP_INPUTS:
+                expected_count = 2 if callee_name == "unwrapErr" else 1
+                if len(node.arguments) != expected_count:
+                    self.error(f"'{callee_name}' expects {expected_count} argument(s)", node)
+                    return
+                self.visit(node.arguments[0])
+                if callee_name == "unwrapErr":
+                    self._visit_fallback(node.arguments[1])
+                source = self.resolve_type_alias(self.infer_type(node.arguments[0]))
+                allowed = self.UNWRAP_INPUTS[callee_name]
+                if source and not isinstance(source, allowed):
+                    expected = " or ".join(t.__name__.removesuffix("Type") for t in allowed)
+                    self.error(f"'{callee_name}' expects {expected}", node)
+                return
             if not symbol:
                 # Check if it's a built-in function
                 builtins = {"print", "map", "fold", "filter", "len", "concat", "append"}
@@ -1133,10 +1158,25 @@ class ASTSemanticAnalyzer(ASTVisitor):
         if node.value:
             self.visit(node.value)
 
+    def _visit_fallback(self, fallback: Node) -> None:
+        self.visit(fallback)
+        if self.current_function:
+            expected = self.current_function.return_type
+            actual = self.infer_type(fallback)
+            if expected and actual and not self.types_compatible(expected, actual):
+                self.error(
+                    f"Early return type mismatch: expected {self.get_type_name(expected)}, "
+                    f"got {self.get_type_name(actual)}",
+                    fallback,
+                )
+
     def visit_UnwrapExpression(self, node: UnwrapExpression):
         """Analyze unwrap! expression."""
-        if node.expression:
-            self.visit(node.expression)
+        self.visit(node.expression)
+        if node.fallback is None:
+            self.error("Use x! to panic or unwrap!(x, fallback) to return early", node)
+        else:
+            self._visit_fallback(node.fallback)
 
     def visit_TryExpression(self, node: TryExpression):
         """Analyze try! expression."""

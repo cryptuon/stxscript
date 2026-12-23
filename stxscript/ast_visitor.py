@@ -223,6 +223,8 @@ class ASTVisitor:
         elif isinstance(node, (UnwrapExpression, TryExpression, GroupedExpression)):
             if node.expression:
                 self.visit(node.expression)
+            if isinstance(node, UnwrapExpression) and node.fallback:
+                self.visit(node.fallback)
 
         elif isinstance(node, LambdaExpression):
             for param in node.parameters:

@@ -52,7 +52,7 @@ function deposit(who: principal, amount: uint): Response<bool, uint> {
 - Literals: `1u` is `uint`, `1` is `int`, `'SP...` is a principal, `"..."` a string, `true`/`false`.
 - Types: `int`, `uint`, `bool`, `principal`, `buffer<32>` (-> `(buff 32)`), `optional<T>`, `Response<T, E>`, `list<T>`, tuple types `{ a: uint, b: bool }`, `type Alias = uint;`.
 - Maps: `map m<K, V>;` then `m.get(k)` (-> `map-get?`), `m.set(k, v)`, `m.insert(k, v)` (-> `map-insert`, does not overwrite), `m.delete(k)`, `m.has(k)` (-> `is-some (map-get? ...)`).
-- Optional/Response: `x ?? d` -> `default-to`, `some(x)`, `none()`, `ok(x)`, `err(e)`, `try!(expr)`, `unwrap!(expr)`.
+- Optional/Response: `x ?? d` -> `default-to`, `some(x)`, `none()`, `ok(x)`, `err(e)`, `try!(expr)`, `unwrap!(expr, fallback)`, `unwrapErr(resp, fallback)`. Use `x!` or `unwrapPanic(x)` only when failure should abort.
 - `this` compiles to `tx-sender`. There is no `txSender` or `tx-sender` identifier in StxScript yet.
 - Calls on an identifier that is not a declared map compile to `contract-call?`: `token.transfer(a, b)` -> `(contract-call? .token transfer a b)`.
 - Local bindings: use the expression form `return let { y = x * 2u; z = y + 1u; } in z;`, which compiles to a Clarity `let`.
@@ -74,7 +74,6 @@ Avoid these, or hand-write the Clarity for that part. Each has an open issue in 
 | `match` (#7) | `(match x)` with all arms dropped | nested `if`/`else` |
 | `string` type (#16) | bare `string` | patch to `(string-ascii N)` or `(string-utf8 N)` |
 | `list<T>` type (#17) | `(list T)` with no maximum length | patch to `(list N T)` |
-| `unwrap!(x)` / `x!` (#20) | a hard-coded error value (`(err u0)`, or `(err "Unwrap failed")` for `x!`) | `x ?? default`, or patch the error code |
 | Generic functions `<T>` (#12) | type parameters lowered to `int` | concrete types |
 | Stacks built-ins: `block-height`, `stx-transfer?`, hashing (#8, #26) | not available (`Undefined function`/`symbol`) | hand-written Clarity |
 | Tuple-typed `let` or tuple return types | `Type mismatch: cannot assign { ... } to { ... }` | return the fields separately, or patch the `.clar` |

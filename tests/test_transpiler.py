@@ -115,7 +115,7 @@ class TestStxScriptTranspiler(unittest.TestCase):
         """
         expected_clarity = """
         (define-data-var opt-value (optional int) (some 5))
-        (define-data-var unwrapped int (unwrap! (var-get opt-value) (err "Unwrap failed")))
+        (define-data-var unwrapped int (unwrap-panic (var-get opt-value)))
         (define-data-var safe-unwrapped int (default-to 0 (var-get opt-value)))
         """
         # Run and print for debugging

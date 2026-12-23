@@ -546,7 +546,7 @@ class ClarityGenerator:
 
     def generate_ForceUnwrap(self, node: ForceUnwrap) -> str:
         expr = self.generate(node.expression)
-        return f'(unwrap! {expr} (err "Unwrap failed"))'
+        return f"(unwrap-panic {expr})"
 
     def generate_IndexExpression(self, node: IndexExpression) -> str:
         obj = self.generate(node.object)
@@ -576,6 +576,8 @@ class ClarityGenerator:
     def generate_CallExpression(self, node: CallExpression) -> str:
         callee = node.callee if isinstance(node.callee, str) else self.generate(node.callee)
         callee = to_kebab_case(callee)
+        if callee == "unwrap-err":
+            callee = "unwrap-err!"
         args = ' '.join(self.generate(a) for a in node.arguments)
 
         if args:
@@ -636,7 +638,7 @@ class ClarityGenerator:
 
     def generate_UnwrapExpression(self, node: UnwrapExpression) -> str:
         expr = self.generate(node.expression)
-        return f"(unwrap! {expr} (err u0))"
+        return f"(unwrap! {expr} {self.generate(node.fallback)})"
 
     def generate_TryExpression(self, node: TryExpression) -> str:
         expr = self.generate(node.expression)
