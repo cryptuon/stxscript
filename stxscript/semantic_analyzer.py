@@ -34,7 +34,7 @@ from .ast_nodes import (
     UnwrapExpression, TryExpression, GroupedExpression,
     LambdaExpression, MatchExpression, MatchArm, LetExpression, LetBinding,
     # Types
-    Type, SimpleType, BufferType, ListType, OptionalType, ResponseType, MapType, TupleType, TypeParameter
+    Type, SimpleType, StringType, BufferType, ListType, OptionalType, ResponseType, MapType, TupleType, TypeParameter
 )
 
 
@@ -228,6 +228,8 @@ class ASTSemanticAnalyzer(ASTVisitor):
             return t.name
         if isinstance(t, TypeParameter):
             return t.name  # Just return T, K, V, etc.
+        if isinstance(t, StringType):
+            return f"{t.name}<{t.size}>" if t.size is not None else t.name
         if isinstance(t, BufferType):
             if t.size:
                 return f"buffer<{t.size}>"
@@ -297,6 +299,11 @@ class ASTSemanticAnalyzer(ASTVisitor):
                 return (self.types_compatible(expected.key_type, actual.key_type) and
                         self.types_compatible(expected.value_type, actual.value_type))
 
+            if isinstance(expected, StringType):
+                return expected.encoding == actual.encoding and (
+                    expected.size is None or actual.size is None or actual.size <= expected.size
+                )
+
             if isinstance(expected, BufferType):
                 # Buffer types are compatible if both are buffers
                 # Size checking is lenient - allows different sizes
@@ -309,7 +316,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         return False
 
-    def infer_type(self, expr: Node) -> Optional[Type]:
+    def infer_type(self, expr: Node, expected: Optional[Type] = None) -> Optional[Type]:
         """Infer the type of an expression."""
         if expr is None:
             return None
@@ -321,7 +328,18 @@ class ASTSemanticAnalyzer(ASTVisitor):
             return SimpleType(name="uint")
 
         if isinstance(expr, StringLiteral):
-            return SimpleType(name="string")
+            target = self.resolve_type_alias(expected)
+            if isinstance(target, StringType):
+                expr.encoding = target.encoding
+                if target.encoding == "ascii" and not expr.value.isascii():
+                    self.error("Non-ASCII string literal requires utf8<N>", expr)
+                if target.size is not None and len(expr.value) > target.size:
+                    self.error(
+                        f"String literal length {len(expr.value)} exceeds {self.get_type_name(target)}",
+                        expr,
+                    )
+                return target
+            return StringType(encoding=expr.encoding, size=len(expr.value))
 
         if isinstance(expr, BooleanLiteral):
             return SimpleType(name="bool")
@@ -337,7 +355,11 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         if isinstance(expr, ListLiteral):
             if expr.elements:
-                elem_type = self.infer_type(expr.elements[0])
+                target = expected.element_type if isinstance(expected, ListType) else None
+                elem_type = self.infer_type(expr.elements[0], target)
+                if target:
+                    for element in expr.elements[1:]:
+                        self.infer_type(element, target)
                 return ListType(element_type=elem_type)
             return ListType(element_type=SimpleType(name="unknown"))
 
@@ -346,18 +368,24 @@ class ASTSemanticAnalyzer(ASTVisitor):
             return TupleType(fields=fields)
 
         if isinstance(expr, SomeExpression):
-            val_type = self.infer_type(expr.value)
+            val_type = self.infer_type(
+                expr.value, expected.value_type if isinstance(expected, OptionalType) else None
+            )
             return OptionalType(value_type=val_type)
 
         if isinstance(expr, NoneExpression):
             return OptionalType(value_type=SimpleType(name="unknown"))
 
         if isinstance(expr, OkExpression):
-            ok_type = self.infer_type(expr.value)
+            ok_type = self.infer_type(
+                expr.value, expected.ok_type if isinstance(expected, ResponseType) else None
+            )
             return ResponseType(ok_type=ok_type, err_type=SimpleType(name="unknown"))
 
         if isinstance(expr, ErrExpression):
-            err_type = self.infer_type(expr.value)
+            err_type = self.infer_type(
+                expr.value, expected.err_type if isinstance(expected, ResponseType) else None
+            )
             return ResponseType(ok_type=SimpleType(name="unknown"), err_type=err_type)
 
         if isinstance(expr, BinaryExpression):
@@ -429,7 +457,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
             return expr.return_type
 
         if isinstance(expr, GroupedExpression):
-            return self.infer_type(expr.expression)
+            return self.infer_type(expr.expression, expected)
 
         if isinstance(expr, (UnwrapExpression, TryExpression)):
             expr_type = self.infer_type(expr.expression)
@@ -549,7 +577,9 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
     def _validate_type(self, t: Type, node: Node):
         """Validate that a type reference is valid."""
-        if isinstance(t, SimpleType):
+        if isinstance(t, (StringType, TupleType)):
+            self.visit(t)
+        elif isinstance(t, SimpleType):
             # Check if it's a built-in type or a defined type alias
             if t.name not in self.BUILTIN_TYPES:
                 symbol = self.symbols.lookup(t.name)
@@ -614,6 +644,10 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         return t
 
+    def visit_StringType(self, node: StringType) -> None:
+        if node.size is None or node.size < 0:
+            self.error(f"Specify a non-negative maximum length using {node.name}<N>", node)
+
     def visit_FunctionDeclaration(self, node: FunctionDeclaration):
         """Analyze function declaration."""
         old_function = self.current_function
@@ -633,7 +667,9 @@ class ASTSemanticAnalyzer(ASTVisitor):
             ))
 
         # Add parameters to scope
+        self.visit(node.return_type)
         for param in node.parameters:
+            self.visit(param.param_type)
             existing = self.symbols.lookup_local(param.name)
             if existing:
                 self.error(f"Duplicate parameter '{param.name}'", param)
@@ -667,6 +703,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
     def visit_VariableDeclaration(self, node: VariableDeclaration):
         """Analyze variable declaration."""
+        self.visit(node.var_type)
         # Check for duplicate in current scope
         existing = self.symbols.lookup_local(node.name)
         if existing:
@@ -685,7 +722,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
             # Type check if type is specified
             if node.var_type:
-                actual_type = self.infer_type(node.value)
+                actual_type = self.infer_type(node.value, node.var_type)
                 if actual_type and not self.types_compatible(node.var_type, actual_type):
                     self.error(
                         f"Type mismatch: cannot assign {self.get_type_name(actual_type)} "
@@ -704,6 +741,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
     def visit_ConstantDeclaration(self, node: ConstantDeclaration):
         """Analyze constant declaration."""
+        self.visit(node.const_type)
         # Check for duplicate
         existing = self.symbols.lookup_local(node.name)
         if existing:
@@ -716,7 +754,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
             # Type check
             if node.const_type:
-                actual_type = self.infer_type(node.value)
+                actual_type = self.infer_type(node.value, node.const_type)
                 if actual_type and not self.types_compatible(node.const_type, actual_type):
                     self.error(
                         f"Type mismatch: cannot assign {self.get_type_name(actual_type)} "
@@ -786,8 +824,8 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
     def visit_MapDeclaration(self, node: MapDeclaration):
         """Analyze map declaration."""
-        # Already handled in _declare_map
-        pass
+        self.visit(node.key_type)
+        self.visit(node.value_type)
 
     # =========================================================================
     # VISIT METHODS - STATEMENTS
@@ -823,7 +861,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
                 # Type check
                 if node.value:
                     self.visit(node.value)
-                    actual_type = self.infer_type(node.value)
+                    actual_type = self.infer_type(node.value, symbol.data_type)
                     if symbol.data_type and actual_type:
                         if not self.types_compatible(symbol.data_type, actual_type):
                             self.error(
@@ -847,8 +885,8 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         if node.expression:
             self.visit(node.expression)
-            actual_type = self.infer_type(node.expression)
             expected_type = self.current_function.return_type
+            actual_type = self.infer_type(node.expression, expected_type)
 
             if expected_type and actual_type:
                 if not self.types_compatible(expected_type, actual_type):
@@ -893,7 +931,9 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         # Register loop variable
         if node.init_var:
-            var_type = node.init_type or self.infer_type(node.init_value)
+            self.visit(node.init_type)
+            inferred = self.infer_type(node.init_value, node.init_type)
+            var_type = node.init_type or inferred
             self.symbols.define(node.init_var, SymbolInfo(
                 name=node.init_var,
                 kind="variable",
@@ -1019,7 +1059,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
                 # Check argument types
                 for i, (param, arg) in enumerate(zip(symbol.parameters, node.arguments)):
                     self.visit(arg)
-                    arg_type = self.infer_type(arg)
+                    arg_type = self.infer_type(arg, param.data_type)
                     if param.data_type and arg_type:
                         if not self.types_compatible(param.data_type, arg_type):
                             self.error(
@@ -1073,7 +1113,9 @@ class ASTSemanticAnalyzer(ASTVisitor):
         """Analyze lambda expression."""
         self.symbols.enter_scope("lambda")
 
+        self.visit(node.return_type)
         for param in node.parameters:
+            self.visit(param.param_type)
             self.symbols.define(param.name, SymbolInfo(
                 name=param.name,
                 kind="parameter",
@@ -1083,6 +1125,8 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         if node.body:
             self.visit(node.body)
+            if node.return_type:
+                self.infer_type(node.body, node.return_type)
 
         self.symbols.exit_scope()
 

@@ -59,8 +59,19 @@ class Type(Node):
 
 @dataclass
 class SimpleType(Type):
-    """Simple type: int, uint, bool, string, buffer, principal"""
+    """Simple type: int, uint, bool, principal"""
     pass
+
+
+@dataclass
+class StringType(Type):
+    """Bounded ASCII or UTF-8 string."""
+
+    encoding: str = "ascii"
+    size: Optional[int] = None
+
+    def __post_init__(self):
+        self.name = "utf8" if self.encoding == "utf8" else "string"
 
 
 @dataclass
@@ -365,6 +376,7 @@ class UIntegerLiteral(Expression):
 class StringLiteral(Expression):
     """String literal: "hello" """
     value: str = ""
+    encoding: str = "ascii"
 
 
 @dataclass

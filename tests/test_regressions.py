@@ -11,6 +11,63 @@ from pathlib import Path
 
 import stxscript
 from stxscript import StxScriptTranspiler
+from stxscript.transpiler import SemanticError
+
+
+class TestSizedStrings(unittest.TestCase):
+    def test_string_declarations(self):
+        source = 'let greeting: string<32> = "Hello"; let label: utf8<16> = "Hi";'
+        expected = """(define-data-var greeting (string-ascii 32) "Hello")
+
+(define-data-var label (string-utf8 16) u"Hi")"""
+        self.assertEqual(StxScriptTranspiler().transpile(source).strip(), expected)
+
+    def test_escapes_count_as_one_character(self):
+        source = r'let text: string<4> = "a\"b\\";'
+        expected = r'(define-data-var text (string-ascii 4) "a\"b\\")'
+        self.assertEqual(StxScriptTranspiler().transpile(source).strip(), expected)
+
+    def test_utf8_argument_and_return(self):
+        source = """
+        function echo(s: utf8<2>): utf8<2> { return s; }
+        function hello(): utf8<2> { return echo("Hi"); }
+        """
+        expected = """(define-private (echo (s (string-utf8 2)))
+  s)
+
+(define-private (hello)
+  (echo u"Hi"))"""
+        self.assertEqual(StxScriptTranspiler().transpile(source).strip(), expected)
+
+    def test_utf8_response_counts_code_points(self):
+        source = 'function fail(): Response<bool, utf8<1>> { return err("🌍"); }'
+        expected = r"""(define-private (fail)
+  (err u"\u{1f30d}"))"""
+        self.assertEqual(StxScriptTranspiler().transpile(source).strip(), expected)
+
+    def test_ascii_requires_ascii_characters(self):
+        with self.assertRaisesRegex(SemanticError, "utf8<N>"):
+            StxScriptTranspiler().transpile('let s: string<1> = "é";')
+
+    def test_missing_size(self):
+        for source in [
+            'let s: string = "hi";',
+            "function f(s: string): bool { return true; }",
+            "function f(): Response<bool, string> { return ok(true); }",
+        ]:
+            with self.subTest(source=source), self.assertRaisesRegex(SemanticError, "string<N>"):
+                StxScriptTranspiler().transpile(source)
+
+    def test_oversized_literals(self):
+        for source in [
+            'let s: string<2> = "abc";',
+            'let names: list<string<2>> = ["ab", "long"];',
+            'const S: utf8<1> = "世界";',
+            'function f(): utf8<1> { return "Hi"; }',
+            'let s: string<1> = ""; function f(): bool { s = "ab"; return true; }',
+        ]:
+            with self.subTest(source=source), self.assertRaisesRegex(SemanticError, "exceeds"):
+                StxScriptTranspiler().transpile(source)
 
 
 class TestReadOnlyDecorator(unittest.TestCase):
