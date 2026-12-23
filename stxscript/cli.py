@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import List, Optional, Dict
 from .clarity_version import CLARITY_VERSIONS, DEFAULT_CLARITY_VERSION
 from .transpiler import StxScriptTranspiler
+from .ts_generator import generate_ts
 from .formatter import StxScriptFormatter, FormatterConfig, format_file
 from .linter import StxScriptLinter, LintConfig, lint_file
 from .error_handler import create_helpful_error_message
@@ -157,6 +158,10 @@ def setup_build_parser(parser: argparse.ArgumentParser):
         '--check',
         action='store_true',
         help='Check syntax only, don\'t generate output'
+    )
+
+    parser.add_argument(
+        "--emit-ts", type=Path, metavar="PATH", help="Write typed @stacks/transactions helpers"
     )
 
     parser.add_argument(
@@ -492,6 +497,14 @@ def handle_build_command(args):
 
     # Handle output
     try:
+        if args.emit_ts:
+            for path in (args.input, args.output):
+                if path and path != "-" and args.emit_ts.resolve() == Path(path).resolve():
+                    raise ValueError("--emit-ts requires a separate output path")
+            ts_code = generate_ts(transpiler.parse_only(stx_code))
+            args.emit_ts.parent.mkdir(parents=True, exist_ok=True)
+            args.emit_ts.write_text(ts_code, encoding="utf-8")
+
         if args.output:
             # Write to file
             output_path = Path(args.output)
@@ -506,6 +519,9 @@ def handle_build_command(args):
             # Write to stdout
             print(clarity_code, end='')
 
+    except ValueError as e:
+        print(f"Error generating TypeScript: {e}", file=sys.stderr)
+        sys.exit(1)
     except IOError as e:
         print(f"Error writing output: {e}", file=sys.stderr)
         sys.exit(1)
