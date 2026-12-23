@@ -222,13 +222,13 @@ class TestSemanticAnalyzer(unittest.TestCase):
         """Should error when class doesn't implement all trait methods."""
         code = """
         trait MyTrait {
-            required(): bool;
+            required(): Response<bool, uint>;
         }
 
         @contract
         class MyContract implements MyTrait {
             @public
-            function other(): bool { return true; }
+            function other(): Response<bool, uint> { return ok(true); }
         }
         """
         self.assert_error_contains(code, "does not implement trait method 'required'")
@@ -237,16 +237,36 @@ class TestSemanticAnalyzer(unittest.TestCase):
         """Should pass when all trait methods are implemented."""
         code = """
         trait MyTrait {
-            required(): bool;
+            required(): Response<bool, uint>;
         }
 
         @contract
         class MyContract implements MyTrait {
             @public
-            function required(): bool { return true; }
+            function required(): Response<bool, uint> { return ok(true); }
         }
         """
         self.assert_no_errors(code)
+
+    def test_trait_method_non_response_return_type(self):
+        """Should error when a trait method returns a type other than Response (#79)."""
+        code = """
+        trait MyTrait {
+            getCount(): uint;
+        }
+        """
+        self.assert_error_contains(
+            code, "Trait method 'getCount' in trait 'MyTrait' must return a Response, not uint"
+        )
+
+    def test_trait_method_missing_return_type(self):
+        """Should error when a trait method has no return type (#79)."""
+        code = """
+        trait MyTrait {
+            ping();
+        }
+        """
+        self.assert_error_contains(code, "Trait method 'ping' in trait 'MyTrait' has no return type")
 
     # =========================================================================
     # Edge Cases
