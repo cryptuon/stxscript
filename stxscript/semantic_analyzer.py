@@ -793,12 +793,33 @@ class ASTSemanticAnalyzer(ASTVisitor):
     # VISIT METHODS - STATEMENTS
     # =========================================================================
 
+    def _contains_return(self, node: Optional[Node]) -> bool:
+        if isinstance(node, Block):
+            return any(self._contains_return(stmt) for stmt in node.statements)
+        if isinstance(node, IfStatement):
+            return self._contains_return(node.then_block) or self._contains_return(node.else_block)
+        if isinstance(node, (ForStatement, WhileStatement)):
+            return self._contains_return(node.body)
+        return isinstance(node, ReturnStatement)
+
     def visit_Block(self, node: Block):
         """Analyze block of statements."""
         for stmt in node.statements:
             if self.has_returned:
                 self.warning("Unreachable code after return statement", stmt)
                 break
+            if isinstance(stmt, IfStatement):
+                branch = stmt
+                while isinstance(branch.else_block, IfStatement):
+                    branch = branch.else_block
+                if branch.else_block is None:
+                    if stmt is node.statements[-1]:
+                        self.error("A final if requires an else branch", branch)
+                    elif branch.guard_error() is None and self._contains_return(branch.then_block):
+                        self.error(
+                            "An if without else can only return early with a single return err(...);",
+                            branch,
+                        )
             self.visit(stmt)
 
     def visit_AssignmentStatement(self, node: AssignmentStatement):

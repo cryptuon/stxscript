@@ -347,13 +347,19 @@ class ClarityGenerator:
     def generate_IfStatement(self, node: IfStatement) -> str:
         """Generate if statement"""
         cond = self.generate(node.condition)
-        then_block = self.generate(node.then_block) if node.then_block else "(ok true)"
+        guard = node.guard_error()
+        if guard is not None:
+            return f"(asserts! (not {cond}) {self.generate(guard)})"
 
+        if node.else_block is None and not node.then_block.statements:
+            return cond
+        then_block = self.generate(node.then_block)
         if node.else_block:
             else_block = self.generate(node.else_block)
             return f"(if {cond}\n{then_block}\n{else_block})"
-        else:
-            return f"(if {cond}\n{then_block}\n  (ok true))"
+
+        # Only side effects matter here. Give both branches a boolean result.
+        return f"(if {cond} (begin\n{then_block}\n{self.indent()}  true) false)"
 
     def generate_ForStatement(self, node: ForStatement) -> str:
         """Generate for statement as a fold over a range list.

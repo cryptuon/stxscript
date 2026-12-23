@@ -69,7 +69,7 @@ Avoid these, or hand-write the Clarity for that part. Each has an open issue in 
 |---|---|---|
 | Reading a top-level `let` variable (#3) | the bare name, not `(var-get x)` | Writing with `x = ...;` does emit `var-set`; for reads, patch the `.clar` or use a map |
 | `let`/`const` statement inside a function (#5) | `define-data-var`/`define-constant` inside the function (an untyped `let` also gets type `int`) | `return let { a = ...; } in expr;` |
-| `if` without `else`, followed by more statements (#4) | the guard does not return early (the missing `else` becomes `(ok true)`) | `if (...) { return err(...); } else { ...; return ok(...); }` with a return in every branch |
+| Early returns in `if` without `else` (#4) | only a single `return err(...);` before more statements is accepted | for other returns, put the remaining code in an explicit `else` |
 | `for` / `while` (#6) | `fold` over an inline `lambda` | no loops; use list functions in hand-written Clarity |
 | `match` (#7) | `(match x)` with all arms dropped | nested `if`/`else` |
 | `string` type (#16) | bare `string` | patch to `(string-ascii N)` or `(string-utf8 N)` |
