@@ -197,7 +197,7 @@ tuple_type_field: IDENTIFIER ":" type
 
 response_type: RESPONSE "<" type "," type ">"
 optional_type: OPTIONAL "<" type ">"
-list_type: LIST "<" type ">"
+list_type: LIST "<" type "," /[0-9]+/ ">"
 map_type: MAP_TYPE "<" type "," type ">"
 
 // =============================================================================
@@ -282,6 +282,7 @@ postfix_op: "!" -> force_unwrap
 // Primary expressions
 ?primary: literal
         | IDENTIFIER -> identifier
+        | IDENTIFIER "." IDENTIFIER -> identifier_member
         | PRINCIPAL -> principal_literal
         | THIS -> this_expr
         | call_expr

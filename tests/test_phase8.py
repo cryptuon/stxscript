@@ -82,11 +82,11 @@ class TestTypeAliases(unittest.TestCase):
     def test_type_alias_list(self):
         """Type alias for list type."""
         code = """
-        type IntList = list<int>;
+        type IntList = list<int, 3>;
         let nums: IntList = [1, 2, 3];
         """
         result = self.transpiler.transpile(code)
-        self.assertIn(";; type IntList = (list int)", result)
+        self.assertIn(";; type IntList = (list 3 int)", result)
 
     def test_chained_type_alias(self):
         """Chained type aliases should resolve correctly for semantic checking."""

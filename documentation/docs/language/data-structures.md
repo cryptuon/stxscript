@@ -109,14 +109,14 @@ function get_allowance(owner: principal, spender: principal): uint {
 
 ## Lists
 
-Lists are fixed-length sequences of values of the same type.
+Lists hold up to `N` values of one type: write `list<T, N>`. The maximum length is required.
 
 ### List Literals
 
 ```typescript
-let numbers: List<uint> = [1u, 2u, 3u, 4u, 5u];
-let names: List<string> = ["Alice", "Bob", "Charlie"];
-let flags: List<bool> = [true, false, true];
+let numbers: list<uint, 5> = [1u, 2u, 3u, 4u, 5u];
+let names: list<string<8>, 3> = ["Alice", "Bob", "Charlie"];
+let flags: list<bool, 3> = [true, false, true];
 ```
 
 **Generated Clarity:**
@@ -170,7 +170,7 @@ let product = fold(numbers, 1u, (acc, x) => acc * x);
 
 ```typescript
 @public
-function process(numbers: List<uint>): Response<uint, uint> {
+function process(numbers: list<uint, 10>): Response<uint, uint> {
     let evens = filter(numbers, (x) => x % 2u == 0u);
     let doubled = map(evens, (x) => x * 2u);
     let total = fold(doubled, 0u, (acc, x) => acc + x);
