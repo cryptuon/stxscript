@@ -583,7 +583,7 @@ def handle_lint_command(args):
         for file_path in files_to_lint:
             try:
                 issues = lint_file(str(file_path), config)
-                all_issues.extend(issues)
+                all_issues.extend((str(file_path), issue) for issue in issues)
 
                 if args.format == 'text':
                     if issues:
@@ -597,23 +597,24 @@ def handle_lint_command(args):
                 print(f"Error linting {file_path}: {e}", file=sys.stderr)
 
         # Summary
+        error_count = sum(1 for _, issue in all_issues if issue.severity.value == 'error')
         if args.format == 'text':
-            error_count = sum(1 for issue in all_issues if issue.severity.value == 'error')
-            warning_count = sum(1 for issue in all_issues if issue.severity.value == 'warning')
+            warning_count = sum(1 for _, issue in all_issues if issue.severity.value == 'warning')
 
             print(f"\n📊 Found {len(all_issues)} issues: {error_count} errors, {warning_count} warnings")
 
-            if error_count > 0:
-                sys.exit(1)
         elif args.format == 'json':
-            # TODO: Implement JSON output
             print(json.dumps([{
+                'file': file_path,
                 'rule': issue.rule,
                 'message': issue.message,
                 'severity': issue.severity.value,
                 'line': issue.line,
                 'column': issue.column
-            } for issue in all_issues], indent=2))
+            } for file_path, issue in all_issues], indent=2))
+
+        if error_count > 0:
+            sys.exit(1)
 
     except Exception as e:
         print(f"Error in lint command: {e}", file=sys.stderr)
