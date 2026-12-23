@@ -10,6 +10,7 @@ import os
 import sys
 import hashlib
 from typing import Optional
+from .clarity_version import CLARITY_VERSIONS, DEFAULT_CLARITY_VERSION
 from .ast_builder import ASTBuilder
 from .clarity_generator import ClarityGenerator
 from .error_handler import EnhancedErrorHandler, create_helpful_error_message
@@ -83,7 +84,10 @@ class StxScriptTranspiler:
     3. Generate Clarity code using ClarityGenerator
     """
 
-    def __init__(self):
+    def __init__(self, clarity_version: int = DEFAULT_CLARITY_VERSION):
+        if clarity_version not in CLARITY_VERSIONS:
+            raise ValueError(f"Unsupported Clarity version {clarity_version}")
+        self.clarity_version = clarity_version
         # Get the directory of this file to locate working_grammar.lark
         current_dir = os.path.dirname(__file__)
         grammar_path = os.path.join(current_dir, 'working_grammar.lark')
@@ -95,10 +99,10 @@ class StxScriptTranspiler:
         self.ast_builder = ASTBuilder()
 
         # Semantic analyzer for type checking and validation
-        self.semantic_analyzer = ASTSemanticAnalyzer()
+        self.semantic_analyzer = ASTSemanticAnalyzer(self.clarity_version)
 
         # Code generator transforms AST to Clarity code
-        self.generator = ClarityGenerator()
+        self.generator = ClarityGenerator(self.clarity_version)
 
         # Error handler for enhanced error messages
         self.error_handler = EnhancedErrorHandler()
@@ -125,7 +129,7 @@ class StxScriptTranspiler:
 
             # Step 3: Semantic analysis (type checking, validation)
             # Reset analyzer for fresh analysis
-            self.semantic_analyzer = ASTSemanticAnalyzer()
+            self.semantic_analyzer = ASTSemanticAnalyzer(self.clarity_version)
             errors, warnings = self.semantic_analyzer.analyze(ast)
 
             # Report warnings to stderr

@@ -11,6 +11,7 @@ import time
 import json
 from pathlib import Path
 from typing import List, Optional, Dict
+from .clarity_version import CLARITY_VERSIONS, DEFAULT_CLARITY_VERSION
 from .transpiler import StxScriptTranspiler
 from .formatter import StxScriptFormatter, FormatterConfig, format_file
 from .linter import StxScriptLinter, LintConfig, lint_file
@@ -128,8 +129,19 @@ For more information, visit: https://github.com/cryptuon/stxscript
     return parser
 
 
+def add_clarity_version(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--clarity-version",
+        type=int,
+        choices=CLARITY_VERSIONS,
+        default=DEFAULT_CLARITY_VERSION,
+        help="Target Clarity version (default: %(default)s)",
+    )
+
+
 def setup_build_parser(parser: argparse.ArgumentParser):
     """Setup the build command parser."""
+    add_clarity_version(parser)
     parser.add_argument(
         'input',
         help='Input StxScript file or directory'
@@ -209,6 +221,7 @@ def setup_lint_parser(parser: argparse.ArgumentParser):
 
 def setup_new_parser(parser: argparse.ArgumentParser):
     """Setup the new project command parser."""
+    add_clarity_version(parser)
     parser.add_argument(
         'name',
         help='Project name'
@@ -250,6 +263,7 @@ def setup_watch_parser(parser: argparse.ArgumentParser):
 
 def setup_check_parser(parser: argparse.ArgumentParser):
     """Setup the check command parser."""
+    add_clarity_version(parser)
     parser.add_argument(
         'files',
         nargs='+',
@@ -453,7 +467,7 @@ def handle_build_command(args):
 
     # Transpile
     try:
-        transpiler = StxScriptTranspiler()
+        transpiler = StxScriptTranspiler(clarity_version=args.clarity_version)
 
         if args.verbose:
             print(f"Transpiling {input_name}...", file=sys.stderr)
@@ -630,12 +644,14 @@ def handle_new_command(args):
             print(f"Error: Directory '{project_path}' already exists", file=sys.stderr)
             sys.exit(1)
 
-        create_project(project_path, args.template, args.verbose)
+        version = getattr(args, "clarity_version", DEFAULT_CLARITY_VERSION)
+        create_project(project_path, args.template, args.verbose, clarity_version=version)
         main_file = TEMPLATES[args.template].main_file
         print(f"✅ Created new StxScript project: {project_path}")
         print(f"\nGet started:")
         print(f"  cd {args.name}")
-        print(f"  stxscript build src/{main_file}")
+        output = Path(main_file).with_suffix(".clar")
+        print(f"  stxscript build src/{main_file} contracts/{output} --clarity-version {version}")
 
     except Exception as e:
         print(f"Error creating project: {e}", file=sys.stderr)
@@ -682,7 +698,7 @@ def handle_check_command(args):
             print("No .stx files found to check", file=sys.stderr)
             return
 
-        transpiler = StxScriptTranspiler()
+        transpiler = StxScriptTranspiler(clarity_version=args.clarity_version)
         all_passed = True
 
         for file_path in files_to_check:
