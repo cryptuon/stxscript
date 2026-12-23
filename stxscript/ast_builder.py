@@ -924,14 +924,9 @@ class ASTBuilder(Transformer):
         return ErrExpression(value=value or Identifier(name="unknown"))
 
     def unwrap_expression(self, items) -> UnwrapExpression:
-        """Parse unwrap!(expr)"""
-        # Skip tokens (like UNWRAP keyword), find the expression
-        expr = None
-        for item in items:
-            if isinstance(item, Node):
-                expr = item
-                break
-        return UnwrapExpression(expression=expr or Identifier(name="unknown"))
+        # The grammar accepts a missing fallback for a targeted diagnostic.
+        _, expression, *fallback = items
+        return UnwrapExpression(expression=expression, fallback=fallback[0] if fallback else None)
 
     def try_expression(self, items) -> TryExpression:
         """Parse try!(expr)"""

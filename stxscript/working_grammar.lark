@@ -323,7 +323,7 @@ pattern: IDENTIFIER | literal | "_"
 let_expression: LET "{" let_binding+ "}" IN expression
 let_binding: IDENTIFIER "=" expression ";"
 
-unwrap_expression: UNWRAP "(" expression ")"
+unwrap_expression: UNWRAP "(" expression ("," expression)? ")"
 try_expression: TRY "(" expression ")"
 
 some_expression: SOME "(" expression ")"

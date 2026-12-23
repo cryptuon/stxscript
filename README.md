@@ -84,7 +84,7 @@ Construct by construct:
 | `map m<K, V>;` and `m.get` / `m.set` / `m.delete` | `define-map`, `map-get?`, `map-set`, `map-delete` | ✅ works |
 | `@public` / `@readonly` / plain `function` | `define-public` / `define-read-only` / `define-private` | ✅ works |
 | `if` / `else` returning on both branches | `if` | ✅ works |
-| `ok` / `err`, `??`, `!`, `try!` | Response/Optional helpers (`default-to`, `unwrap!`, `try!`) | ✅ works ([hard-coded unwrap errors: #20](https://github.com/cryptuon/stxscript/issues/20)) |
+| `ok` / `err`, `??`, `!`, `try!` | Response/Optional helpers (`default-to`, `unwrap-panic`, `unwrap!(x, fallback)`, `try!`) | ✅ works |
 | `trait` | `define-trait` | ✅ works |
 | `@implements` | `impl-trait` with a real trait reference | 🚧 in progress ([#21](https://github.com/cryptuon/stxscript/issues/21)) |
 | `&`, `\|`, `^`, `~`, `<<`, `>>` | bitwise operators | ✅ works |
