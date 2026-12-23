@@ -142,6 +142,40 @@ class TestBuildCommand(unittest.TestCase):
             transpiler.transpile(source)
 
 
+class TestContractRunnerSetupFailure(unittest.TestCase):
+    def test_setup_failures_are_reported_and_suite_continues(self):
+        from stxscript.testing import ContractTestCase, TestRunner
+
+        for exc in (RuntimeError("setup failed"), AssertionError("setup failed")):
+            with self.subTest(error=type(exc).__name__):
+                events = []
+
+                class FailingSetup(ContractTestCase):
+                    def setUp(self):
+                        events.append("setup")
+                        if events == ["setup"]:
+                            raise exc
+
+                    def test_a_failure(self):
+                        events.append("unexpected test body")
+
+                    def test_b_success(self):
+                        events.append("test body")
+
+                    def tearDown(self):
+                        events.append("teardown")
+                        super().tearDown()
+
+                result = TestRunner().run_suite(FailingSetup)
+                self.assertEqual(
+                    [test.name for test in result.tests], ["test_a_failure", "test_b_success"]
+                )
+                self.assertEqual([test.passed for test in result.tests], [False, True])
+                self.assertIn("setup failed", result.tests[0].error)
+                self.assertTrue(all(test.duration_ms >= 0 for test in result.tests))
+                self.assertEqual(events, ["setup", "teardown", "setup", "test body", "teardown"])
+
+
 class TestCheckCommand(unittest.TestCase):
     """Test the check command functionality."""
 
