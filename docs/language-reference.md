@@ -326,7 +326,7 @@ let userBalance = user.balance;
 ```typescript
 trait Token {
     transfer(from: principal, to: principal, amount: uint): Response<bool, uint>;
-    getBalance(account: principal): uint;
+    getBalance(account: principal): Response<uint, uint>;
 }
 ```
 
@@ -341,7 +341,7 @@ class MyToken {
     }
 
     @readonly
-    function getBalance(account: principal): uint {
+    function getBalance(account: principal): Response<uint, uint> {
         // Implementation
     }
 }
