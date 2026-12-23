@@ -510,11 +510,12 @@ class CoverageTracker:
 
 def run_tests(test_dir: str, pattern: str = "test_*.py") -> bool:
     """
-    Run all tests in a directory.
+    Run all tests in a directory, or the tests in a single file.
 
     Args:
-        test_dir: Directory containing test files
-        pattern: File pattern for test files
+        test_dir: Directory containing test files, or a single test file.
+            A file is run as given, regardless of ``pattern``.
+        pattern: File pattern for test files (directory only)
 
     Returns:
         True if all tests passed
@@ -522,7 +523,10 @@ def run_tests(test_dir: str, pattern: str = "test_*.py") -> bool:
     import importlib.util
     import glob
 
-    test_files = glob.glob(os.path.join(test_dir, pattern))
+    if os.path.isfile(test_dir):
+        test_files = [test_dir]
+    else:
+        test_files = sorted(glob.glob(os.path.join(test_dir, pattern)))
     runner = TestRunner()
     test_classes = []
 

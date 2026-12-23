@@ -21,11 +21,13 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from stxscript.cli import (
     create_main_parser,
+    handle_test_command,
     setup_build_parser,
     setup_fmt_parser,
     setup_lint_parser,
     setup_new_parser,
 )
+from stxscript.testing import run_tests
 
 
 class TestArgumentParsing(unittest.TestCase):
@@ -195,6 +197,75 @@ class TestCheckCommand(unittest.TestCase):
             transpiler.transpile(source)
 
         self.assertIn('undefined_var', str(context.exception))
+
+
+class TestTestCommand(unittest.TestCase):
+    """`stxscript test <file>` should run that file, not report 0 tests."""
+
+    def _write_test_file(self, directory, name, body):
+        path = os.path.join(directory, name)
+        with open(path, 'w') as f:
+            f.write(
+                "from stxscript.testing import ContractTestCase\n\n\n"
+                "class TestContract(ContractTestCase):\n"
+                f"    def test_one(self):\n        {body}\n"
+            )
+        return path
+
+    def test_run_tests_single_file(self):
+        """A file argument runs even if its name misses the pattern."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            # Deliberately not test_*.py: naming the file is enough.
+            path = self._write_test_file(temp_dir, 'file.py', 'assert True')
+
+            output = StringIO()
+            with patch('sys.stdout', output):
+                success = run_tests(path)
+
+        self.assertTrue(success)
+        self.assertIn('test_one', output.getvalue())
+        self.assertIn('Total: 1 passed, 0 failed', output.getvalue())
+
+    def test_run_tests_single_file_failure(self):
+        """A failing test in a named file is reported, not skipped."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = self._write_test_file(temp_dir, 'file.py', 'assert False')
+
+            output = StringIO()
+            with patch('sys.stdout', output):
+                success = run_tests(path)
+
+        self.assertFalse(success)
+        self.assertIn('Total: 0 passed, 1 failed', output.getvalue())
+
+    def test_handle_test_command_single_file(self):
+        """The CLI handler passes a file path through to the runner."""
+        import argparse
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = self._write_test_file(temp_dir, 'file.py', 'assert True')
+            args = argparse.Namespace(
+                path=path, pattern='test_*.py', verbose=False
+            )
+
+            output = StringIO()
+            with patch('sys.stdout', output):
+                handle_test_command(args)  # must not raise SystemExit
+
+        self.assertIn('Total: 1 passed, 0 failed', output.getvalue())
+
+    def test_run_tests_directory_still_uses_pattern(self):
+        """Directory arguments keep discovering files by pattern."""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            self._write_test_file(temp_dir, 'test_contract.py', 'assert True')
+            self._write_test_file(temp_dir, 'helper.py', 'assert False')
+
+            output = StringIO()
+            with patch('sys.stdout', output):
+                success = run_tests(temp_dir)
+
+        self.assertTrue(success)
+        self.assertIn('Total: 1 passed, 0 failed', output.getvalue())
 
 
 class TestParserSubcommands(unittest.TestCase):
