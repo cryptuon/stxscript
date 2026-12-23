@@ -71,6 +71,31 @@ class TestStxScriptTranspiler(unittest.TestCase):
         self.assertIn("TokenTrait", result)
         self.assertIn("transfer", result)
 
+    def test_trait_with_response_method_exact_output(self):
+        stxscript = """
+        trait Counter {
+            increment(by: uint): Response<uint, uint>;
+        }
+        """
+        expected = """
+        (define-trait Counter
+          (
+          (increment (uint) (response uint uint))
+          ))
+        """
+        self.assert_transpile(stxscript, expected)
+
+    def test_trait_generators_do_not_invent_a_return_type(self):
+        from stxscript.ast_nodes import TraitDeclaration, TraitMethod
+        from stxscript.clarity_generator import ClarityGenerator
+
+        method = TraitMethod(name="ping")
+        generator = ClarityGenerator()
+        with self.assertRaisesRegex(ValueError, "'ping' has no return type"):
+            generator.generate_TraitMethod(method)
+        with self.assertRaisesRegex(ValueError, "'ping' has no return type"):
+            generator.generate_TraitDeclaration(TraitDeclaration(name="T", methods=[method]))
+
     def test_contract_declaration(self):
         stxscript = """
         trait TokenTrait {
