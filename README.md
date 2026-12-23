@@ -303,11 +303,12 @@ clarity = transpiler.transpile('let balance: uint = 1000u;')
 print(clarity)  # (define-data-var balance uint u1000)
 
 # With error handling
+code = 'let balance: uint = 1000u;'
 result = transpiler.transpile_with_error_handling(code)
 if result['success']:
-    print(result['code'])
+    print(result['clarity'])
 else:
-    print(result['errors'])
+    print(result['error'])
 ```
 
 ### IDE support

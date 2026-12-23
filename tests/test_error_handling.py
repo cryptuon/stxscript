@@ -9,6 +9,8 @@ Tests cover:
 """
 
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 import sys
 from pathlib import Path
 
@@ -236,6 +238,30 @@ class TestTranspileWithErrorHandling(unittest.TestCase):
 
     def setUp(self):
         self.transpiler = StxScriptTranspiler()
+
+    def test_readme_python_api_example(self):
+        """The documented API example should execute as written."""
+        readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+        example = readme.split("### Python API", 1)[1].split("```python", 1)[1].split("```", 1)[0]
+        output = StringIO()
+        with redirect_stdout(output):
+            exec(example, {})
+        self.assertEqual(
+            output.getvalue().splitlines(),
+            ["(define-data-var balance uint u1000)"] * 2,
+        )
+
+        for source in ("let x: int = ;", "let x: int = undefined;"):
+            with self.subTest(source=source):
+                output = StringIO()
+                invalid_example = example.replace("let balance: uint = 1000u;", source)
+                # Only execute the error-handling portion for invalid source.
+                invalid_example = invalid_example.split("# With error handling", 1)[1]
+                with redirect_stdout(output):
+                    exec(invalid_example, {"transpiler": self.transpiler})
+                result = self.transpiler.transpile_with_error_handling(source)
+                self.assertFalse(result["success"])
+                self.assertEqual(output.getvalue().strip(), result["error"].strip())
 
     def test_success_result(self):
         """Successful transpilation should return correct structure."""
