@@ -23,6 +23,8 @@ describes the project as it stands.
 
 ### Fixed
 
+- Trait methods must return a `Response`; a missing or non-response return
+  type is a compile error instead of emitting `bool` or invalid Clarity (#79).
 - `stxscript fmt` changes whitespace only and refuses unsafe rewrites (#42).
 - Every `stxscript new` template transpiles (#41).
 - `m.insert(k, v)` statements emit `map-insert` (#40).
