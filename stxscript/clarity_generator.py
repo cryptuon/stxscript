@@ -4,7 +4,8 @@ Transforms AST nodes into Clarity smart contract code
 """
 
 from contextlib import contextmanager
-from typing import Union
+from typing import Iterator, Union
+from .clarity_version import DEFAULT_CLARITY_VERSION
 from .ast_nodes import (
     # Base
     Node, SourceLocation,
@@ -58,7 +59,8 @@ class ClarityGenerator:
     # the other spellings are accepted for compatibility.
     READONLY_DECORATORS = ('readonly', 'read_only', 'readable')
 
-    def __init__(self):
+    def __init__(self, clarity_version: int = DEFAULT_CLARITY_VERSION):
+        self.clarity_version = clarity_version
         self.indent_level = 0
         # Names of maps declared in the program being generated, so that
         # `balances.get(k)` lowers to map-get? instead of a contract call.
@@ -517,7 +519,31 @@ class ClarityGenerator:
         '~': 'bit-not',
     }
 
+    def _concat_parts(self, expr: Node) -> Iterator[str]:
+        if isinstance(expr, GroupedExpression):
+            yield from self._concat_parts(expr.expression)
+        elif isinstance(expr, BinaryExpression) and expr.is_concat:
+            yield from self._concat_parts(expr.left)
+            yield from self._concat_parts(expr.right)
+        elif isinstance(expr, CallExpression) and expr.builtin_name == "concat":
+            for arg in expr.arguments:
+                yield from self._concat_parts(arg)
+        else:
+            yield self.generate(expr)
+
+    def _generate_concat(self, operands: list[Node]) -> str:
+        if self.clarity_version >= 6:
+            parts = (part for operand in operands for part in self._concat_parts(operand))
+            return f"(concat {' '.join(parts)})"
+
+        result = self.generate(operands[0])
+        for operand in operands[1:]:
+            result = f"(concat {result} {self.generate(operand)})"
+        return result
+
     def generate_BinaryExpression(self, node: BinaryExpression) -> str:
+        if node.is_concat:
+            return self._generate_concat([node.left, node.right])
         left = self.generate(node.left)
         right = self.generate(node.right)
         op = self.BINARY_OPS.get(node.operator, node.operator)
@@ -575,7 +601,9 @@ class ClarityGenerator:
 
     def generate_CallExpression(self, node: CallExpression) -> str:
         callee = node.callee if isinstance(node.callee, str) else self.generate(node.callee)
-        callee = to_kebab_case(callee)
+        if node.builtin_name == "concat":
+            return self._generate_concat(node.arguments)
+        callee = node.builtin_name or to_kebab_case(callee)
         args = ' '.join(self.generate(a) for a in node.arguments)
 
         if args:

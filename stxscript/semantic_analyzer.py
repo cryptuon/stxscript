@@ -13,6 +13,7 @@ Phase C: Advanced checks (trait compliance, overflow warnings)
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Set, Optional, Tuple, Any, Union
+from .clarity_version import DEFAULT_CLARITY_VERSION
 from .ast_visitor import ASTVisitor
 from .ast_nodes import (
     Node, Program, Block, SourceLocation,
@@ -181,7 +182,25 @@ class ASTSemanticAnalyzer(ASTVisitor):
     # Bitwise operators
     BITWISE_OPS = {"&", "|", "^", "~", "<<", ">>"}
 
-    def __init__(self):
+    # StxScript name -> (Clarity spelling, minimum version)
+    BUILTINS = {
+        **{
+            name: (name, 1)
+            for name in ("print", "map", "fold", "filter", "len", "concat", "append")
+        },
+        "restrictAssets": ("restrict-assets?", 4),
+        "asContract": ("as-contract?", 4),
+        "withStacking": ("with-stacking", 4),
+        "withStaking": ("with-staking", 6),
+        "withPox": ("with-pox", 6),
+        "ed25519Verify": ("ed25519-verify", 6),
+        "secp256k1Decompress": ("secp256k1-decompress?", 6),
+        "getBitcoinTxOutput": ("get-bitcoin-tx-output?", 6),
+        "verifyMerkleProof": ("verify-merkle-proof", 6),
+    }
+
+    def __init__(self, clarity_version: int = DEFAULT_CLARITY_VERSION):
+        self.clarity_version = clarity_version
         self.symbols = SymbolTable()
         self.errors: List[SemanticIssue] = []
         self.warnings: List[SemanticIssue] = []
@@ -361,6 +380,8 @@ class ASTSemanticAnalyzer(ASTVisitor):
             return ResponseType(ok_type=SimpleType(name="unknown"), err_type=err_type)
 
         if isinstance(expr, BinaryExpression):
+            if expr.is_concat:
+                return SimpleType(name="string")
             left_type = self.infer_type(expr.left)
             right_type = self.infer_type(expr.right)
 
@@ -397,6 +418,8 @@ class ASTSemanticAnalyzer(ASTVisitor):
             return expr_type
 
         if isinstance(expr, CallExpression):
+            if expr.builtin_name == "concat" and expr.arguments:
+                return self.infer_type(expr.arguments[0])
             callee_name = expr.callee if isinstance(expr.callee, str) else getattr(expr.callee, 'name', None)
             if callee_name:
                 symbol = self.symbols.lookup(callee_name)
@@ -969,6 +992,12 @@ class ASTSemanticAnalyzer(ASTVisitor):
         left_type = self.infer_type(node.left)
         right_type = self.infer_type(node.right)
 
+        if node.operator == "+" and all(
+            isinstance(t, SimpleType) and t.name == "string" for t in (left_type, right_type)
+        ):
+            node.is_concat = True
+            return
+
         # Check operator compatibility
         if node.operator in self.ARITHMETIC_OPS:
             if left_type and isinstance(left_type, SimpleType):
@@ -1002,10 +1031,25 @@ class ASTSemanticAnalyzer(ASTVisitor):
         if callee_name:
             symbol = self.symbols.lookup(callee_name)
             if not symbol:
-                # Check if it's a built-in function
-                builtins = {"print", "map", "fold", "filter", "len", "concat", "append"}
-                if callee_name not in builtins:
+                builtin = self.BUILTINS.get(callee_name)
+                if builtin is None:
                     self.error(f"Undefined function '{callee_name}'", node)
+                    return
+                node.builtin_name, minimum = builtin
+                if self.clarity_version < minimum:
+                    self.error(
+                        f"{node.builtin_name} requires Clarity {minimum} "
+                        f"(target is Clarity {self.clarity_version})",
+                        node,
+                    )
+                elif callee_name == "withStacking" and self.clarity_version >= 6:
+                    self.error(
+                        "Clarity 6 replaces with-stacking with with-staking and with-pox", node
+                    )
+                elif callee_name == "concat" and len(node.arguments) < 2:
+                    self.error("concat requires at least two arguments", node)
+                for arg in node.arguments:
+                    self.visit(arg)
             elif symbol.kind == "function":
                 # Check argument count
                 expected_count = len(symbol.parameters)

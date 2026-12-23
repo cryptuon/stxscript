@@ -401,6 +401,7 @@ class BinaryExpression(Expression):
     left: Expression = None
     operator: str = ""
     right: Expression = None
+    is_concat: bool = False
 
 
 @dataclass
@@ -454,6 +455,7 @@ class CallExpression(Expression):
     """Function call: func(args)"""
     callee: Union[str, Expression] = ""
     arguments: List[Expression] = field(default_factory=list)
+    builtin_name: Optional[str] = None
 
 
 @dataclass
