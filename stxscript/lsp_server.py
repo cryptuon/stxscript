@@ -14,9 +14,14 @@ import logging
 from typing import List, Optional, Dict, Any
 
 from lsprotocol import types as lsp
-from pygls.server import LanguageServer
+
+try:
+    from pygls.lsp.server import LanguageServer  # pygls 2+
+except ImportError:
+    from pygls.server import LanguageServer  # pygls 1.x
 from pygls.workspace import TextDocument
 
+from .formatter import FormatterError, StxScriptFormatter
 from .transpiler import StxScriptTranspiler, SemanticError
 from .semantic_analyzer import ASTSemanticAnalyzer, SymbolInfo
 from .ast_nodes import (
@@ -29,7 +34,9 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Create language server instance
-server = LanguageServer("stxscript-lsp", "v0.3.0")
+server = LanguageServer(
+    "stxscript-lsp", "v0.3.0", text_document_sync_kind=lsp.TextDocumentSyncKind.Full
+)
 
 # Cache for parsed documents
 document_cache: Dict[str, Dict[str, Any]] = {}
@@ -173,7 +180,7 @@ def did_change(params: lsp.DidChangeTextDocumentParams):
     uri = params.text_document.uri
     # Get the full text from changes
     for change in params.content_changes:
-        if isinstance(change, lsp.TextDocumentContentChangeEvent_Type1):
+        if getattr(change, "range", None) is None:
             source = change.text
             result = analyze_document(uri, source)
             publish_diagnostics(uri, result)
@@ -235,7 +242,12 @@ def publish_diagnostics(uri: str, result: Dict[str, Any]):
             source="stxscript"
         ))
 
-    server.publish_diagnostics(uri, diagnostics)
+    if hasattr(server, "text_document_publish_diagnostics"):
+        server.text_document_publish_diagnostics(
+            lsp.PublishDiagnosticsParams(uri=uri, diagnostics=diagnostics)
+        )
+    else:
+        server.publish_diagnostics(uri, diagnostics)
 
 
 @server.feature(lsp.TEXT_DOCUMENT_COMPLETION)
@@ -482,6 +494,38 @@ def document_symbols(params: lsp.DocumentSymbolParams) -> List[lsp.DocumentSymbo
     return symbols_list
 
 
+@server.feature(lsp.TEXT_DOCUMENT_FORMATTING)
+def format_document(params: lsp.DocumentFormattingParams) -> List[lsp.TextEdit]:
+    """Format the whole document using the same safe formatter as the CLI."""
+    doc = server.workspace.get_text_document(params.text_document.uri)
+    source = doc.source
+    try:
+        formatted = StxScriptFormatter().format(source)
+    except FormatterError:
+        return []
+    if formatted == source:
+        return []
+
+    # A trailing newline ends on the following empty line; the last line's
+    # character count is in the client's negotiated units, not Python codepoints.
+    lines = re.split(r"\r\n|\r|\n", source)
+    codec = getattr(doc, "position_codec", None)
+    character = (
+        codec.client_num_units(lines[-1])
+        if codec is not None
+        else len(lines[-1].encode("utf-16-le")) // 2
+    )
+    return [
+        lsp.TextEdit(
+            range=lsp.Range(
+                start=lsp.Position(line=0, character=0),
+                end=lsp.Position(line=len(lines) - 1, character=character),
+            ),
+            new_text=formatted,
+        )
+    ]
+
+
 @server.feature(lsp.INITIALIZE)
 def initialize(params: lsp.InitializeParams) -> lsp.InitializeResult:
     """Handle initialization."""
@@ -498,7 +542,8 @@ def initialize(params: lsp.InitializeParams) -> lsp.InitializeResult:
             ),
             hover_provider=True,
             definition_provider=True,
-            document_symbol_provider=True
+            document_symbol_provider=True,
+            document_formatting_provider=True
         ),
         server_info=lsp.ServerInfo(
             name="stxscript-lsp",

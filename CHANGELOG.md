@@ -23,6 +23,8 @@ describes the project as it stands.
 
 ### Fixed
 
+- VS Code document formatting now uses the CLI formatter and leaves unparsable documents unchanged (#27).
+
 - `stxscript fmt` changes whitespace only and refuses unsafe rewrites (#42).
 - Every `stxscript new` template transpiles (#41).
 - `m.insert(k, v)` statements emit `map-insert` (#40).
