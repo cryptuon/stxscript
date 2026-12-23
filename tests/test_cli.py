@@ -231,6 +231,59 @@ class TestCheckCommand(unittest.TestCase):
         self.assertIn('undefined_var', str(context.exception))
 
 
+class TestLintOutput(unittest.TestCase):
+    def run_lint(self, sources, output_format="json"):
+        from contextlib import redirect_stdout
+        from stxscript.cli import handle_lint_command
+
+        with tempfile.TemporaryDirectory() as directory:
+            paths = []
+            for index, source in enumerate(sources):
+                path = Path(directory) / f"contract{index}.stx"
+                path.write_text(source, encoding="utf-8")
+                paths.append(str(path))
+            args = create_main_parser().parse_args(["lint", *paths, "--format", output_format])
+            output = StringIO()
+            status = 0
+            with redirect_stdout(output):
+                try:
+                    handle_lint_command(args)
+                except SystemExit as exc:
+                    status = exc.code
+            return paths, status, output.getvalue()
+
+    def test_json_error_output_identifies_both_files(self):
+        import json
+
+        paths, status, output = self.run_lint(["let x: int = ;", "let y: int = ;"])
+        issues = json.loads(output)
+        self.assertEqual(len(issues), 2)
+        self.assertEqual([issue["file"] for issue in issues], paths)
+        for issue in issues:
+            self.assertEqual(issue["severity"], "error")
+            self.assertTrue({"rule", "message", "severity", "line", "column"} <= issue.keys())
+        self.assertEqual(status, 1)
+
+    def test_json_warnings_and_clean_output_do_not_fail(self):
+        import json
+
+        paths, status, output = self.run_lint(["let x: int = 1; // " + "x" * 120])
+        issues = json.loads(output)
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0]["file"], paths[0])
+        self.assertEqual(issues[0]["severity"], "warning")
+        self.assertEqual(status, 0)
+
+        _, status, output = self.run_lint(["let x: int = 1;"])
+        self.assertEqual(json.loads(output), [])
+        self.assertEqual(status, 0)
+
+    def test_text_errors_still_fail(self):
+        paths, status, output = self.run_lint(["let x: int = ;"], "text")
+        self.assertIn(paths[0], output)
+        self.assertEqual(status, 1)
+
+
 class TestParserSubcommands(unittest.TestCase):
     """Test subparser configuration."""
 
