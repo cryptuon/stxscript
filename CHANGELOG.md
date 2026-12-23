@@ -23,6 +23,8 @@ describes the project as it stands.
 
 ### Fixed
 
+- `stxscript test --json` now emits the existing JSON report and preserves pass/fail exit status (#65).
+
 - `stxscript fmt` changes whitespace only and refuses unsafe rewrites (#42).
 - Every `stxscript new` template transpiles (#41).
 - `m.insert(k, v)` statements emit `map-insert` (#40).

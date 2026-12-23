@@ -170,6 +170,17 @@ stxscript test --coverage            # With coverage
 --json             JSON output
 ```
 
+For CI or other tools, write the report to a file:
+
+```bash
+stxscript --verbose test tests/ --json > report.json
+```
+
+The report contains suites, pass/fail totals, durations and individual test
+errors. Progress and test output go to stderr, so stdout contains only JSON.
+The exit code is 0 if all tests pass and 1 if any test fails, in either
+report format.
+
 ## pkg
 
 Package management.

@@ -9,6 +9,7 @@ Tests cover:
 """
 
 import unittest
+import json
 import sys
 import os
 import tempfile
@@ -433,6 +434,76 @@ class TestBuildStdinAndCheck(unittest.TestCase):
         self.assertEqual(stdout.getvalue(), '')
         self.assertTrue(stderr.getvalue().strip())
 
+
+
+class TestJsonTestReport(unittest.TestCase):
+    """The CLI emits parseable reports and keeps its pass/fail exit status."""
+
+    def run_suite(self, *flags, fails=False):
+        from stxscript.cli import main
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "test_contract.py"
+            path.write_text(
+                "from stxscript.testing import ContractTestCase\n"
+                "print('loading suite')\n"
+                "class ExampleSuite(ContractTestCase):\n"
+                "    def test_pass(self):\n"
+                "        print('running passing test')\n"
+                "        self.load_contract('const A: uint = 1u;')\n"
+                "        assert self.get_compiled().strip() == '(define-constant A u1)'\n"
+                + ("    def test_fail(self):\n"
+                   "        raise AssertionError('expected failure')\n" if fails else ""),
+                encoding="utf-8",
+            )
+            stdout, stderr = StringIO(), StringIO()
+            argv = ["stxscript"]
+            if "--verbose" in flags:
+                argv.append("--verbose")
+            argv += ["test", tmpdir] + [flag for flag in flags if flag != "--verbose"]
+            with patch.object(sys, "argv", argv), patch.object(sys, "stdout", stdout), patch.object(
+                sys, "stderr", stderr
+            ):
+                try:
+                    main()
+                    code = 0
+                except SystemExit as exc:
+                    code = exc.code
+            return code, stdout.getvalue(), stderr.getvalue()
+
+    def test_json_pass(self):
+        code, stdout, stderr = self.run_suite("--json")
+        self.assertEqual(code, 0)
+        suite = json.loads(stdout)["suites"][0]
+        self.assertEqual((suite["name"], suite["passed"], suite["failed"], suite["total"]),
+                         ("ExampleSuite", 1, 0, 1))
+        self.assertGreaterEqual(suite["duration_ms"], 0)
+        self.assertTrue(suite["tests"][0]["passed"])
+        self.assertIsNone(suite["tests"][0]["error"])
+        self.assertIn("loading suite", stderr)
+        self.assertIn("running passing test", stderr)
+
+    def test_json_failure(self):
+        code, stdout, _ = self.run_suite("--json", fails=True)
+        self.assertEqual(code, 1)
+        suite = json.loads(stdout)["suites"][0]
+        self.assertEqual((suite["passed"], suite["failed"], suite["total"]), (1, 1, 2))
+        failed = next(t for t in suite["tests"] if not t["passed"])
+        self.assertEqual(failed["error"], "expected failure")
+
+    def test_verbose_json_pass(self):
+        code, stdout, stderr = self.run_suite("--verbose", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(stdout)["suites"][0]["total"], 1)
+        self.assertIn("Running tests from", stderr)
+
+    def test_text_default(self):
+        for fails in (False, True):
+            with self.subTest(fails=fails):
+                code, stdout, _ = self.run_suite(fails=fails)
+                self.assertEqual(code, int(fails))
+                self.assertIn("StxScript Test Results", stdout)
+                self.assertIn(f"Total: 1 passed, {int(fails)} failed", stdout)
 
 
 if __name__ == '__main__':
