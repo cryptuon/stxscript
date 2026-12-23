@@ -342,15 +342,15 @@ class TestRunner:
             # Create fresh instance for each test
             instance = test_class()
 
+            start_time = time.perf_counter()
             try:
                 # Run setUp
                 instance.setUp()
 
                 # Run test
-                start_time = time.time()
                 method = getattr(instance, method_name)
                 method()
-                duration = (time.time() - start_time) * 1000
+                duration = (time.perf_counter() - start_time) * 1000
 
                 result.tests.append(TestResult(
                     name=method_name,
@@ -359,7 +359,7 @@ class TestRunner:
                 ))
 
             except AssertionError as e:
-                duration = (time.time() - start_time) * 1000
+                duration = (time.perf_counter() - start_time) * 1000
                 result.tests.append(TestResult(
                     name=method_name,
                     passed=False,
@@ -368,7 +368,7 @@ class TestRunner:
                 ))
 
             except Exception as e:
-                duration = (time.time() - start_time) * 1000
+                duration = (time.perf_counter() - start_time) * 1000
                 result.tests.append(TestResult(
                     name=method_name,
                     passed=False,
