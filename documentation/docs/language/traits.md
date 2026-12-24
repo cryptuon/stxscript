@@ -9,8 +9,8 @@ A trait declares a set of function signatures without implementations:
 ```typescript
 trait Token {
     transfer(from: principal, to: principal, amount: uint): Response<bool, uint>;
-    get_balance(account: principal): uint;
-    get_total_supply(): uint;
+    get_balance(account: principal): Response<uint, uint>;
+    get_total_supply(): Response<uint, uint>;
 }
 ```
 
@@ -18,8 +18,8 @@ trait Token {
 ```lisp
 (define-trait Token
   ((transfer (principal principal uint) (response bool uint))
-   (get-balance (principal) uint)
-   (get-total-supply () uint)))
+   (get-balance (principal) (response uint uint))
+   (get-total-supply () (response uint uint))))
 ```
 
 ### Trait Function Signatures
@@ -27,7 +27,7 @@ trait Token {
 Each entry in a trait specifies:
 - Function name
 - Parameter types
-- Return type
+- Return type, which must be a `Response<ok, err>`. Clarity requires every trait function to return a response, so a trait method with another return type, or with none, is a compile error.
 
 Traits cannot include variable or map declarations -- they define behavior only.
 
@@ -44,13 +44,13 @@ class MyToken implements Token {
     }
 
     @readonly
-    function get_balance(account: principal): uint {
-        return 0u;
+    function get_balance(account: principal): Response<uint, uint> {
+        return ok(0u);
     }
 
     @readonly
-    function get_total_supply(): uint {
-        return total_supply;
+    function get_total_supply(): Response<uint, uint> {
+        return ok(total_supply);
     }
 }
 ```
@@ -63,10 +63,10 @@ class MyToken implements Token {
   (ok true))
 
 (define-read-only (get-balance (account principal))
-  u0)
+  (ok u0))
 
 (define-read-only (get-total-supply)
-  (var-get total-supply))
+  (ok (var-get total-supply)))
 ```
 
 ## Trait Compliance Checking
@@ -78,7 +78,7 @@ The semantic analyzer verifies that implementations satisfy their traits:
 ```typescript
 trait Countable {
     increment(): Response<uint, uint>;
-    get_count(): uint;
+    get_count(): Response<uint, uint>;
 }
 
 @contract

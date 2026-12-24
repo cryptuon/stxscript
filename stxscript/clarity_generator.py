@@ -276,23 +276,19 @@ class ClarityGenerator:
 
     def generate_TraitDeclaration(self, node: TraitDeclaration) -> str:
         """Generate trait declaration"""
-        methods = []
-        for method in node.methods:
-            params = ' '.join(
-                self.generate(p.param_type)
-                for p in method.parameters
-            )
-            ret = self.generate(method.return_type) if method.return_type else "bool"
-            name = to_kebab_case(method.name)
-            methods.append(f"  ({name} ({params}) {ret})")
+        methods = [f"  {self.generate_TraitMethod(method)}" for method in node.methods]
 
         methods_str = '\n'.join(methods)
         return f"(define-trait {node.name}\n  (\n{methods_str}\n  ))"
 
     def generate_TraitMethod(self, node: TraitMethod) -> str:
         """Generate trait method (used within trait declaration)"""
+        if node.return_type is None:
+            # Clarity trait methods must return a response; the semantic
+            # analyzer rejects this, so do not invent a type here.
+            raise ValueError(f"Trait method '{node.name}' has no return type")
         params = ' '.join(self.generate(p.param_type) for p in node.parameters)
-        ret = self.generate(node.return_type) if node.return_type else "bool"
+        ret = self.generate(node.return_type)
         name = to_kebab_case(node.name)
         return f"({name} ({params}) {ret})"
 

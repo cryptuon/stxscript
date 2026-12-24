@@ -60,7 +60,7 @@
     "prefix": "trait",
     "body": [
       "trait ${1:Name} {",
-      "\t${2:method}(${3:params}): ${4:returnType};",
+      "\t${2:method}(${3:params}): Response<${4:okType}, ${5:errType}>;",
       "}"
     ],
     "description": "Declare a trait"

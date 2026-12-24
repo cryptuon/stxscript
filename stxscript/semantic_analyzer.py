@@ -855,6 +855,19 @@ class ASTSemanticAnalyzer(ASTVisitor):
         """Analyze trait declaration."""
         # Already pre-declared, just validate methods
         for method in node.methods:
+            if method.return_type is None:
+                self.error(
+                    f"Trait method '{method.name}' in trait '{node.name}' has no return type",
+                    method,
+                    "Clarity trait methods must return a response, e.g. Response<bool, uint>"
+                )
+            elif not isinstance(method.return_type, ResponseType):
+                self.error(
+                    f"Trait method '{method.name}' in trait '{node.name}' must return a Response, "
+                    f"not {self.get_type_name(method.return_type)}",
+                    method,
+                    "Clarity trait methods must return a response, e.g. Response<bool, uint>"
+                )
             self.visit(method)
 
     def visit_MapDeclaration(self, node: MapDeclaration):
