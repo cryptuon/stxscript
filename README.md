@@ -38,9 +38,9 @@ StxScript is experimental (v0.3.0). It covers a subset of Clarity, and some cons
 
 | | |
 |---|---|
-| **Works** | Constants, data variables (`let` at top level, read with `var-get`), maps (`get`/`set`/`delete`), read-only/public/private functions, if/else with returns on both branches, Response/Optional helpers, traits, bitwise operators, top-level typed lambdas, the CLI, LSP and VS Code extension |
-| **In progress** | `let`/`const` inside functions, `if` without `else`, `for`/`while`, `match`, generics, `string` and `list` types, Stacks built-ins (see [Limitations & coverage](#limitations--coverage)) |
-| **Planned** | PyPI release, explicit Clarity version targeting, Clarinet integration, source maps ([ROADMAP.md](ROADMAP.md)) |
+| **Works** | Constants, data variables (`let` at top level, read with `var-get`), maps (`get`/`set`/`delete`), read-only/public/private functions, if/else with returns on both branches, Response/Optional helpers, traits, bitwise operators, top-level typed lambdas, sized strings (`string<N>`, `utf8<N>`), explicit Clarity version targeting (4, 5, 6; default 6), typed TypeScript call helpers (`--emit-ts`), the CLI, LSP and VS Code extension |
+| **In progress** | `let`/`const` inside functions, `if` without `else`, `for`/`while`, `match`, generics, bounded `list` types, Stacks built-ins (see [Limitations & coverage](#limitations--coverage)) |
+| **Planned** | PyPI release, Clarinet integration, source maps ([ROADMAP.md](ROADMAP.md)) |
 
 **Token:** none. This project has no token, and none is planned. The token template is for your own contracts.
 
@@ -96,7 +96,8 @@ Construct by construct:
 | `for` / `while` | lowered to `fold` over an inline lambda (invalid) | 🚧 in progress |
 | `match` | arms are dropped | 🚧 in progress |
 | generic type parameters | lowered to `int` | 🚧 in progress ([#12](https://github.com/cryptuon/stxscript/issues/12)) |
-| `string`, `list<T>` | need `string-ascii`/`string-utf8` and a max length | 🚧 in progress ([#16](https://github.com/cryptuon/stxscript/issues/16), [#17](https://github.com/cryptuon/stxscript/issues/17)) |
+| `string<N>`, `utf8<N>` | `(string-ascii N)`, `(string-utf8 N)`; bare `string` is rejected | ✅ works ([#16](https://github.com/cryptuon/stxscript/issues/16)) |
+| `list<T>` | needs a max length | 🚧 in progress ([#17](https://github.com/cryptuon/stxscript/issues/17)) |
 | `contract-caller`, `block-height`, `stx-transfer?` | other Stacks built-ins | 📋 planned |
 
 ## Example
@@ -157,7 +158,8 @@ function setBalance(account: principal, amount: uint): Response<bool, uint> {
 | VS Code extension on the marketplaces | 📋 planned | [#52](https://github.com/cryptuon/stxscript/issues/52) |
 | Claude Code / Codex plugin and skills | ✅ works | [Coding agents](documentation/docs/tooling/agent-harnesses.md) |
 | `clarinet check` on generated output in CI | 📋 planned | [ROADMAP.md](ROADMAP.md) |
-| Explicit Clarity version targeting | 📋 planned | [#44](https://github.com/cryptuon/stxscript/issues/44) |
+| Explicit Clarity version targeting (`--clarity-version 4\|5\|6`, default 6; version-gated built-ins) | ✅ works | [#44](https://github.com/cryptuon/stxscript/issues/44) |
+| Typed `@stacks/transactions` call helpers (`build --emit-ts`) | ✅ works | [Emit TypeScript helpers](documentation/docs/tooling/emit-ts.md) |
 | SIP-010 token end to end | 📋 planned | [#30](https://github.com/cryptuon/stxscript/issues/30) |
 | PyPI release | 📋 planned | [ROADMAP.md](ROADMAP.md) |
 
@@ -238,8 +240,9 @@ StxScript compiles a growing subset of Clarity. Being specific about what it doe
   - an `if` without `else` followed by more statements does not return early (Clarity has no early return; this needs `asserts!`);
   - `for`/`while` lower to `fold` over an inline `lambda`, which Clarity does not have;
   - `match` keeps only the subject and drops the arms;
-  - generic type parameters are lowered to `int`.
-- **Almost no Stacks built-ins yet.** Only `this` (compiled to `tx-sender`) is exposed; `contract-caller`, `block-height`/`stacks-block-height`, `stx-transfer?` and similar are not, so most real token contracts still need hand-written Clarity. No Clarity version is targeted explicitly; built-ins added in Clarity 4 (epoch 3.3, November 2025) and later are not covered.
+  - generic type parameters are lowered to `int`;
+  - `list<T>` emits `(list T)` without the maximum length Clarity requires.
+- **Almost no Stacks built-ins yet.** Only `this` (compiled to `tx-sender`) is exposed; `contract-caller`, `block-height`/`stacks-block-height`, `stx-transfer?` and similar are not, so most real token contracts still need hand-written Clarity ([#8](https://github.com/cryptuon/stxscript/issues/8)). Output targets an explicit Clarity version (`--clarity-version`, 4, 5 or 6, default 6), and a small set of newer built-ins is exposed and gated by version (for example `restrictAssets`, `asContract`, `ed25519Verify`, `verifyMerkleProof`); using one above the target version is a compile error.
 - **Output review is on you.** StxScript does not replace an audit. Treat the generated `.clar` as the source of truth, and run `clarinet check` and your tests on it.
 - **Not a formal verifier.** StxScript performs static type checking and linting; it does not prove functional correctness.
 
@@ -251,7 +254,7 @@ Parsed by the grammar today. Items marked *(in progress)* parse but do not yet g
 
 - **Variables and constants** with `let` and `const` (top-level `let` becomes a data variable read with `var-get`; `let`/`const` inside a function: *in progress*)
 - **Functions** with `@public`, `@readonly` decorators
-- **Type system** - int, uint, bool, string, principal, buffer, Optional, Response, List, Map, tuples
+- **Type system** - int, uint, bool, sized strings (`string<N>` for ASCII, `utf8<N>` for UTF-8), principal, buffer, Optional, Response, List *(no max length yet: in progress)*, Map, tuples
 - **Type aliases** - `type Amount = uint;` (generics parse but are lowered to `int`: *in progress*)
 - **Control flow** - if/else; match, for and while *(in progress)*
 - **Lambda expressions** - a top-level typed lambda `const dbl = (x: uint): uint => x * 2u;` compiles to a private function; lambdas without a return type, or inside functions, are not supported yet
@@ -281,7 +284,7 @@ The tradeoff is deliberate: you trade full, immediate access to every Clarity pr
 
 | Command | Description |
 |---------|-------------|
-| `stxscript build <input> [output]` | Transpile StxScript to Clarity |
+| `stxscript build <input> [output]` | Transpile StxScript to Clarity (`--clarity-version`, `--emit-ts <path>`) |
 | `stxscript fmt <files>` | Format code |
 | `stxscript lint <files>` | Static analysis |
 | `stxscript check <files>` | Syntax validation |
