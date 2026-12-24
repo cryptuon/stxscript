@@ -22,6 +22,21 @@ stxscript test [path]              # Run tests
 stxscript pkg <command>            # Package management
 ```
 
+## Clarity version
+
+`build`, `check`, and `new` default to **Clarity 6** ([SIP-044](https://github.com/stacksgov/sips/blob/main/sips/sip-044/sip-044-clarity6.md)).
+Use `--clarity-version {4,5,6}` to match the deployment target. For example,
+
+```bash
+stxscript check --clarity-version 4 src/
+stxscript build --clarity-version 4 src/main.stx contracts/main.clar
+```
+
+`new` records the target in `Clarinet.toml`. Pass the same flag when running
+`build` and `check` directly. Clarity 6 emits a single variadic `concat` for
+chained string addition. Earlier targets use nested binary calls and reject
+Clarity 6 built-ins such as `ed25519Verify`.
+
 ## build
 
 Transpile StxScript to Clarity.

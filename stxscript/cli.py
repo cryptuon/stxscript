@@ -11,7 +11,9 @@ import time
 import json
 from pathlib import Path
 from typing import List, Optional, Dict
+from .clarity_version import CLARITY_VERSIONS, DEFAULT_CLARITY_VERSION
 from .transpiler import StxScriptTranspiler
+from .ts_generator import generate_ts
 from .formatter import StxScriptFormatter, FormatterConfig, format_file
 from .linter import StxScriptLinter, LintConfig, lint_file
 from .error_handler import create_helpful_error_message
@@ -128,8 +130,19 @@ For more information, visit: https://github.com/cryptuon/stxscript
     return parser
 
 
+def add_clarity_version(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--clarity-version",
+        type=int,
+        choices=CLARITY_VERSIONS,
+        default=DEFAULT_CLARITY_VERSION,
+        help="Target Clarity version (default: %(default)s)",
+    )
+
+
 def setup_build_parser(parser: argparse.ArgumentParser):
     """Setup the build command parser."""
+    add_clarity_version(parser)
     parser.add_argument(
         'input',
         help='Input StxScript file or directory'
@@ -145,6 +158,10 @@ def setup_build_parser(parser: argparse.ArgumentParser):
         '--check',
         action='store_true',
         help='Check syntax only, don\'t generate output'
+    )
+
+    parser.add_argument(
+        "--emit-ts", type=Path, metavar="PATH", help="Write typed @stacks/transactions helpers"
     )
 
     parser.add_argument(
@@ -209,6 +226,7 @@ def setup_lint_parser(parser: argparse.ArgumentParser):
 
 def setup_new_parser(parser: argparse.ArgumentParser):
     """Setup the new project command parser."""
+    add_clarity_version(parser)
     parser.add_argument(
         'name',
         help='Project name'
@@ -250,6 +268,7 @@ def setup_watch_parser(parser: argparse.ArgumentParser):
 
 def setup_check_parser(parser: argparse.ArgumentParser):
     """Setup the check command parser."""
+    add_clarity_version(parser)
     parser.add_argument(
         'files',
         nargs='+',
@@ -453,7 +472,7 @@ def handle_build_command(args):
 
     # Transpile
     try:
-        transpiler = StxScriptTranspiler()
+        transpiler = StxScriptTranspiler(clarity_version=args.clarity_version)
 
         if args.verbose:
             print(f"Transpiling {input_name}...", file=sys.stderr)
@@ -478,6 +497,14 @@ def handle_build_command(args):
 
     # Handle output
     try:
+        if args.emit_ts:
+            for path in (args.input, args.output):
+                if path and path != "-" and args.emit_ts.resolve() == Path(path).resolve():
+                    raise ValueError("--emit-ts requires a separate output path")
+            ts_code = generate_ts(transpiler.parse_only(stx_code))
+            args.emit_ts.parent.mkdir(parents=True, exist_ok=True)
+            args.emit_ts.write_text(ts_code, encoding="utf-8")
+
         if args.output:
             # Write to file
             output_path = Path(args.output)
@@ -492,6 +519,9 @@ def handle_build_command(args):
             # Write to stdout
             print(clarity_code, end='')
 
+    except ValueError as e:
+        print(f"Error generating TypeScript: {e}", file=sys.stderr)
+        sys.exit(1)
     except IOError as e:
         print(f"Error writing output: {e}", file=sys.stderr)
         sys.exit(1)
@@ -583,7 +613,7 @@ def handle_lint_command(args):
         for file_path in files_to_lint:
             try:
                 issues = lint_file(str(file_path), config)
-                all_issues.extend(issues)
+                all_issues.extend((str(file_path), issue) for issue in issues)
 
                 if args.format == 'text':
                     if issues:
@@ -597,23 +627,24 @@ def handle_lint_command(args):
                 print(f"Error linting {file_path}: {e}", file=sys.stderr)
 
         # Summary
+        error_count = sum(1 for _, issue in all_issues if issue.severity.value == 'error')
         if args.format == 'text':
-            error_count = sum(1 for issue in all_issues if issue.severity.value == 'error')
-            warning_count = sum(1 for issue in all_issues if issue.severity.value == 'warning')
+            warning_count = sum(1 for _, issue in all_issues if issue.severity.value == 'warning')
 
             print(f"\n📊 Found {len(all_issues)} issues: {error_count} errors, {warning_count} warnings")
 
-            if error_count > 0:
-                sys.exit(1)
         elif args.format == 'json':
-            # TODO: Implement JSON output
             print(json.dumps([{
+                'file': file_path,
                 'rule': issue.rule,
                 'message': issue.message,
                 'severity': issue.severity.value,
                 'line': issue.line,
                 'column': issue.column
-            } for issue in all_issues], indent=2))
+            } for file_path, issue in all_issues], indent=2))
+
+        if error_count > 0:
+            sys.exit(1)
 
     except Exception as e:
         print(f"Error in lint command: {e}", file=sys.stderr)
@@ -630,12 +661,14 @@ def handle_new_command(args):
             print(f"Error: Directory '{project_path}' already exists", file=sys.stderr)
             sys.exit(1)
 
-        create_project(project_path, args.template, args.verbose)
+        version = getattr(args, "clarity_version", DEFAULT_CLARITY_VERSION)
+        create_project(project_path, args.template, args.verbose, clarity_version=version)
         main_file = TEMPLATES[args.template].main_file
         print(f"✅ Created new StxScript project: {project_path}")
         print(f"\nGet started:")
         print(f"  cd {args.name}")
-        print(f"  stxscript build src/{main_file}")
+        output = Path(main_file).with_suffix(".clar")
+        print(f"  stxscript build src/{main_file} contracts/{output} --clarity-version {version}")
 
     except Exception as e:
         print(f"Error creating project: {e}", file=sys.stderr)
@@ -682,7 +715,7 @@ def handle_check_command(args):
             print("No .stx files found to check", file=sys.stderr)
             return
 
-        transpiler = StxScriptTranspiler()
+        transpiler = StxScriptTranspiler(clarity_version=args.clarity_version)
         all_passed = True
 
         for file_path in files_to_check:

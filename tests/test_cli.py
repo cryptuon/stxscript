@@ -142,6 +142,40 @@ class TestBuildCommand(unittest.TestCase):
             transpiler.transpile(source)
 
 
+class TestContractRunnerSetupFailure(unittest.TestCase):
+    def test_setup_failures_are_reported_and_suite_continues(self):
+        from stxscript.testing import ContractTestCase, TestRunner
+
+        for exc in (RuntimeError("setup failed"), AssertionError("setup failed")):
+            with self.subTest(error=type(exc).__name__):
+                events = []
+
+                class FailingSetup(ContractTestCase):
+                    def setUp(self):
+                        events.append("setup")
+                        if events == ["setup"]:
+                            raise exc
+
+                    def test_a_failure(self):
+                        events.append("unexpected test body")
+
+                    def test_b_success(self):
+                        events.append("test body")
+
+                    def tearDown(self):
+                        events.append("teardown")
+                        super().tearDown()
+
+                result = TestRunner().run_suite(FailingSetup)
+                self.assertEqual(
+                    [test.name for test in result.tests], ["test_a_failure", "test_b_success"]
+                )
+                self.assertEqual([test.passed for test in result.tests], [False, True])
+                self.assertIn("setup failed", result.tests[0].error)
+                self.assertTrue(all(test.duration_ms >= 0 for test in result.tests))
+                self.assertEqual(events, ["setup", "teardown", "setup", "test body", "teardown"])
+
+
 class TestCheckCommand(unittest.TestCase):
     """Test the check command functionality."""
 
@@ -195,6 +229,59 @@ class TestCheckCommand(unittest.TestCase):
             transpiler.transpile(source)
 
         self.assertIn('undefined_var', str(context.exception))
+
+
+class TestLintOutput(unittest.TestCase):
+    def run_lint(self, sources, output_format="json"):
+        from contextlib import redirect_stdout
+        from stxscript.cli import handle_lint_command
+
+        with tempfile.TemporaryDirectory() as directory:
+            paths = []
+            for index, source in enumerate(sources):
+                path = Path(directory) / f"contract{index}.stx"
+                path.write_text(source, encoding="utf-8")
+                paths.append(str(path))
+            args = create_main_parser().parse_args(["lint", *paths, "--format", output_format])
+            output = StringIO()
+            status = 0
+            with redirect_stdout(output):
+                try:
+                    handle_lint_command(args)
+                except SystemExit as exc:
+                    status = exc.code
+            return paths, status, output.getvalue()
+
+    def test_json_error_output_identifies_both_files(self):
+        import json
+
+        paths, status, output = self.run_lint(["let x: int = ;", "let y: int = ;"])
+        issues = json.loads(output)
+        self.assertEqual(len(issues), 2)
+        self.assertEqual([issue["file"] for issue in issues], paths)
+        for issue in issues:
+            self.assertEqual(issue["severity"], "error")
+            self.assertTrue({"rule", "message", "severity", "line", "column"} <= issue.keys())
+        self.assertEqual(status, 1)
+
+    def test_json_warnings_and_clean_output_do_not_fail(self):
+        import json
+
+        paths, status, output = self.run_lint(["let x: int = 1; // " + "x" * 120])
+        issues = json.loads(output)
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0]["file"], paths[0])
+        self.assertEqual(issues[0]["severity"], "warning")
+        self.assertEqual(status, 0)
+
+        _, status, output = self.run_lint(["let x: int = 1;"])
+        self.assertEqual(json.loads(output), [])
+        self.assertEqual(status, 0)
+
+    def test_text_errors_still_fail(self):
+        paths, status, output = self.run_lint(["let x: int = ;"], "text")
+        self.assertIn(paths[0], output)
+        self.assertEqual(status, 1)
 
 
 class TestParserSubcommands(unittest.TestCase):
@@ -291,6 +378,61 @@ class TestTranspilerIntegration(unittest.TestCase):
         # Second transpilation (same transpiler)
         result2 = transpiler.transpile('let y: int = 2;')
         self.assertIn('y', result2)
+
+
+
+class TestBuildStdinAndCheck(unittest.TestCase):
+    """Regression tests for build-from-stdin and --check suppression."""
+
+    def run_build(self, argv, source):
+        from stxscript.cli import main
+
+        stdout, stderr = StringIO(), StringIO()
+        with patch.object(sys, 'argv', argv), patch.object(
+            sys, 'stdin', StringIO(source)
+        ), patch.object(sys, 'stdout', stdout), patch.object(sys, 'stderr', stderr):
+            main()
+        return stdout.getvalue(), stderr.getvalue()
+
+    def test_build_from_stdin_writes_exact_clarity_to_stdout(self):
+        stdout, _ = self.run_build(
+            ['stxscript', 'build', '-'], 'const A: uint = 1u;'
+        )
+        self.assertEqual(stdout.strip(), '(define-constant A u1)')
+
+    def test_verbose_progress_goes_to_stderr_not_stdout(self):
+        stdout, stderr = self.run_build(
+            ['stxscript', '--verbose', 'build', '-'], 'const A: uint = 1u;'
+        )
+        self.assertEqual(stdout.strip(), '(define-constant A u1)')
+        self.assertIn('Reading from stdin...', stderr)
+        self.assertIn('Transpiling <stdin>...', stderr)
+        self.assertNotIn('Reading from stdin...', stdout)
+
+    def test_check_emits_no_clarity_and_preserves_existing_output(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = Path(tmpdir) / 'existing.clar'
+            output.write_text('sentinel\n', encoding='utf-8')
+            stdout, _ = self.run_build(
+                ['stxscript', 'build', '-', str(output), '--check'],
+                'const A: uint = 1u;',
+            )
+            self.assertEqual(stdout, '')
+            self.assertEqual(output.read_text(encoding='utf-8'), 'sentinel\n')
+
+    def test_invalid_stdin_exits_nonzero_with_stderr_diagnostic(self):
+        from stxscript.cli import main
+
+        stdout, stderr = StringIO(), StringIO()
+        with patch.object(sys, 'argv', ['stxscript', 'build', '-']), patch.object(
+            sys, 'stdin', StringIO('const A: uint = ;')
+        ), patch.object(sys, 'stdout', stdout), patch.object(sys, 'stderr', stderr):
+            with self.assertRaises(SystemExit) as raised:
+                main()
+        self.assertNotEqual(raised.exception.code, 0)
+        self.assertEqual(stdout.getvalue(), '')
+        self.assertTrue(stderr.getvalue().strip())
+
 
 
 if __name__ == '__main__':

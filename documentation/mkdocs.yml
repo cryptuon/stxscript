@@ -60,6 +60,7 @@ nav:
   - Tooling:
       - IDE Setup: tooling/ide-setup.md
       - Testing: tooling/testing.md
+      - TypeScript call helpers: tooling/emit-ts.md
       - Formatter & Linter: tooling/formatter-linter.md
       - Package Manager: tooling/package-manager.md
       - Coding Agents: tooling/agent-harnesses.md

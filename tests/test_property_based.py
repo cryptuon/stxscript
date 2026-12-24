@@ -67,12 +67,9 @@ class TestParserRobustness(unittest.TestCase):
         """String literals should be properly escaped and parsed."""
         # Escape special characters
         escaped = text.replace('\\', '\\\\').replace('"', '\\"')
-        code = f'let s: string = "{escaped}";'
-        try:
-            result = self.transpiler.transpile(code)
-            self.assertIn("define-data-var s", result)
-        except Exception:
-            pass  # Some strings may not be valid
+        code = f'let s: utf8<50> = "{escaped}";'
+        result = self.transpiler.transpile(code)
+        self.assertIn('(define-data-var s (string-utf8 50) u"', result)
 
     @given(st.lists(st.integers(min_value=0, max_value=1000), min_size=1, max_size=10))
     @settings(max_examples=20)
@@ -182,8 +179,10 @@ class TestTypeAliasGeneration(unittest.TestCase):
     def setUp(self):
         self.transpiler = StxScriptTranspiler()
 
-    @given(st.from_regex(r'[A-Z][a-zA-Z]{0,15}', fullmatch=True),
-           st.sampled_from(['int', 'uint', 'bool', 'string', 'principal']))
+    @given(
+        st.from_regex(r"[A-Z][a-zA-Z]{0,15}", fullmatch=True),
+        st.sampled_from(["int", "uint", "bool", "string<32>", "principal"]),
+    )
     @settings(max_examples=20)
     def test_type_alias_declarations(self, alias_name, base_type):
         """Type aliases should work with various names and types."""
@@ -263,12 +262,9 @@ class TestEdgeCases(unittest.TestCase):
 
     def test_unicode_in_strings(self):
         """Unicode characters in strings should be handled."""
-        code = 'let s: string = "Hello 世界 🌍";'
-        try:
-            result = self.transpiler.transpile(code)
-            self.assertIn("define-data-var s", result)
-        except Exception:
-            pass  # May not support all unicode
+        code = 'let s: utf8<50> = "Hello 世界 🌍";'
+        result = self.transpiler.transpile(code)
+        self.assertIn('(define-data-var s (string-utf8 50) u"', result)
 
     def test_max_int_value(self):
         """Maximum int values should be handled."""

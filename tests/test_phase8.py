@@ -62,13 +62,13 @@ class TestTypeAliases(unittest.TestCase):
     def test_type_alias_response(self):
         """Type alias for Response type."""
         code = """
-        type Result = Response<bool, string>;
+        type Result = Response<bool, string<32>>;
         function test(): Result {
             return ok(true);
         }
         """
         result = self.transpiler.transpile(code)
-        self.assertIn(";; type Result = (response bool string)", result)
+        self.assertIn(";; type Result = (response bool (string-ascii 32))", result)
 
     def test_type_alias_optional(self):
         """Type alias for optional type."""
@@ -145,7 +145,7 @@ class TestTupleTypes(unittest.TestCase):
     def test_tuple_type_alias(self):
         """Tuple type in type alias."""
         code = """
-        type User = { name: string, age: uint };
+        type User = { name: string<32>, age: uint };
         """
         result = self.transpiler.transpile(code)
         self.assertIn(";; type User =", result)
@@ -196,7 +196,7 @@ class TestGenerics(unittest.TestCase):
         function first<T>(x: T, y: int): T {
             return x;
         }
-        let result: string = first("hello", 42);
+        let result: string<32> = first("hello", 42);
         """
         result = self.transpiler.transpile(code)
         self.assertIn("first", result)

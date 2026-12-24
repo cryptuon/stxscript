@@ -59,8 +59,19 @@ class Type(Node):
 
 @dataclass
 class SimpleType(Type):
-    """Simple type: int, uint, bool, string, buffer, principal"""
+    """Simple type: int, uint, bool, principal"""
     pass
+
+
+@dataclass
+class StringType(Type):
+    """Bounded ASCII or UTF-8 string."""
+
+    encoding: str = "ascii"
+    size: Optional[int] = None
+
+    def __post_init__(self):
+        self.name = "utf8" if self.encoding == "utf8" else "string"
 
 
 @dataclass
@@ -365,6 +376,7 @@ class UIntegerLiteral(Expression):
 class StringLiteral(Expression):
     """String literal: "hello" """
     value: str = ""
+    encoding: str = "ascii"
 
 
 @dataclass
@@ -401,6 +413,7 @@ class BinaryExpression(Expression):
     left: Expression = None
     operator: str = ""
     right: Expression = None
+    is_concat: bool = False
 
 
 @dataclass
@@ -454,6 +467,7 @@ class CallExpression(Expression):
     """Function call: func(args)"""
     callee: Union[str, Expression] = ""
     arguments: List[Expression] = field(default_factory=list)
+    builtin_name: Optional[str] = None
 
 
 @dataclass

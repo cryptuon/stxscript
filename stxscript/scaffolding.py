@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 from datetime import datetime
 
+from .clarity_version import DEFAULT_CLARITY_VERSION
+
 
 class ProjectTemplate:
     """Base class for project templates"""
@@ -99,6 +101,7 @@ function getOwner(): principal {{
 """
         (project_path / "src" / self.main_file).write_text(main_contract)
 
+        version = context.get("clarity_version", DEFAULT_CLARITY_VERSION)
         # Create package.json equivalent
         project_config = {
             "name": project_name,
@@ -106,17 +109,14 @@ function getOwner(): principal {{
             "description": f"StxScript smart contract: {project_name}",
             "main": "src/main.stx",
             "scripts": {
-                "build": "stxscript build src/main.stx contracts/main.clar",
-                "check": "stxscript check src/",
+                "build": f"stxscript build src/main.stx contracts/main.clar --clarity-version {version}",
+                "check": f"stxscript check src/ --clarity-version {version}",
                 "format": "stxscript fmt src/",
                 "lint": "stxscript lint src/",
                 "test": "clarinet test",
-                "deploy": "clarinet deploy"
+                "deploy": "clarinet deploy",
             },
-            "stxscript": {
-                "version": "0.1.0",
-                "target": "clarity-2"
-            }
+            "stxscript": {"version": "0.1.0", "target": f"clarity-{version}"},
         }
 
         with open(project_path / "stx-project.json", 'w') as f:
@@ -148,7 +148,7 @@ This project demonstrates basic StxScript functionality including:
 # Compile to Clarity
 npm run build
 # or
-stxscript build src/main.stx contracts/main.clar
+stxscript build src/main.stx contracts/main.clar --clarity-version {version}
 ```
 
 ### Testing
@@ -491,7 +491,12 @@ TEMPLATES = {
 }
 
 
-def create_project(project_path: Path, template_name: str = "basic", verbose: bool = False) -> None:
+def create_project(
+    project_path: Path,
+    template_name: str = "basic",
+    verbose: bool = False,
+    clarity_version: int = DEFAULT_CLARITY_VERSION,
+) -> None:
     """Create a new StxScript project using the specified template"""
 
     if template_name not in TEMPLATES:
@@ -507,6 +512,7 @@ def create_project(project_path: Path, template_name: str = "basic", verbose: bo
     context = {
         "project_name": project_name,
         "template_name": template_name,
+        "clarity_version": clarity_version,
         "creation_date": datetime.now().isoformat(),
     }
 
@@ -519,6 +525,12 @@ def create_project(project_path: Path, template_name: str = "basic", verbose: bo
 
     # Generate template files
     template.generate_files(project_path, context)
+    contract = Path(template.main_file).stem
+    (project_path / "Clarinet.toml").write_text(
+        f"[project]\nname = {json.dumps(project_name)}\n\n"
+        f'[contracts.{contract}]\npath = "contracts/{contract}.clar"\n'
+        f'clarity_version = {clarity_version}\nepoch = "4.0"\n'
+    )
 
     if verbose:
         print("✅ Generated template files")

@@ -50,6 +50,7 @@ function deposit(who: principal, amount: uint): Response<bool, uint> {
 - Decorators: `@public` -> `define-public`, `@readonly` -> `define-read-only`, no decorator -> `define-private`. Give `@public` functions a `Response<T, E>` return type and return `ok(...)`/`err(...)` on every path: Clarity requires it, and StxScript does not enforce it yet.
 - Names are converted to kebab-case (`balanceOf` -> `balance-of`); ALL_CAPS constants are kept as they are. `stxscript lint` suggests snake_case; ignore that warning, the generator handles camelCase.
 - Literals: `1u` is `uint`, `1` is `int`, `'SP...` is a principal, `"..."` a string, `true`/`false`.
+- Use `string<N>` for ASCII and `utf8<N>` for UTF-8. Both require a maximum length.
 - Types: `int`, `uint`, `bool`, `principal`, `buffer<32>` (-> `(buff 32)`), `optional<T>`, `Response<T, E>`, `list<T>`, tuple types `{ a: uint, b: bool }`, `type Alias = uint;`.
 - Maps: `map m<K, V>;` then `m.get(k)` (-> `map-get?`), `m.set(k, v)`, `m.insert(k, v)` (-> `map-insert`, does not overwrite), `m.delete(k)`, `m.has(k)` (-> `is-some (map-get? ...)`).
 - Optional/Response: `x ?? d` -> `default-to`, `some(x)`, `none()`, `ok(x)`, `err(e)`, `try!(expr)`, `unwrap!(expr)`.
@@ -72,7 +73,6 @@ Avoid these, or hand-write the Clarity for that part. Each has an open issue in 
 | `if` without `else`, followed by more statements (#4) | the guard does not return early (the missing `else` becomes `(ok true)`) | `if (...) { return err(...); } else { ...; return ok(...); }` with a return in every branch |
 | `for` / `while` (#6) | `fold` over an inline `lambda` | no loops; use list functions in hand-written Clarity |
 | `match` (#7) | `(match x)` with all arms dropped | nested `if`/`else` |
-| `string` type (#16) | bare `string` | patch to `(string-ascii N)` or `(string-utf8 N)` |
 | `list<T>` type (#17) | `(list T)` with no maximum length | patch to `(list N T)` |
 | `unwrap!(x)` / `x!` (#20) | a hard-coded error value (`(err u0)`, or `(err "Unwrap failed")` for `x!`) | `x ?? default`, or patch the error code |
 | Generic functions `<T>` (#12) | type parameters lowered to `int` | concrete types |

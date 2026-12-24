@@ -158,7 +158,7 @@ class TestSemanticAnalyzer(unittest.TestCase):
     def test_response_type_check(self):
         """Response types should be checked correctly."""
         code = """
-        function test(): Response<bool, string> {
+        function test(): Response<bool, string<32>> {
             return ok(true);
         }
         """
