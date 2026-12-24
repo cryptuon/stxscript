@@ -142,6 +142,69 @@ class TestBuildCommand(unittest.TestCase):
             transpiler.transpile(source)
 
 
+class TestWatchCommand(unittest.TestCase):
+    def test_output_preserves_subdirectories_on_initial_build_and_rebuild(self):
+        from stxscript.watcher import DevelopmentServer
+
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory) / "src"
+            output = Path(directory) / "build"
+            admin = src / "admin" / "settings.stx"
+            user = src / "user" / "settings.stx"
+            admin.parent.mkdir(parents=True)
+            user.parent.mkdir(parents=True)
+            admin.write_text("const VALUE: uint = 1u;")
+            user.write_text("const VALUE: uint = 2u;")
+            (src / "index.stx").write_text("const VALUE: uint = 3u;")
+
+            # Capture the real event handler without starting an observer or waiting.
+            with (
+                patch("stxscript.watcher.Observer") as observer,
+                patch("stxscript.watcher.time.sleep", side_effect=KeyboardInterrupt),
+            ):
+                DevelopmentServer(src, output_dir=output).start()
+            handler = observer.return_value.schedule.call_args.args[0]
+
+            def outputs():
+                return {
+                    p.relative_to(output).as_posix(): p.read_text() for p in output.rglob("*.clar")
+                }
+
+            expected = {
+                "admin/settings.clar": "(define-constant VALUE u1)",
+                "user/settings.clar": "(define-constant VALUE u2)",
+                "index.clar": "(define-constant VALUE u3)",
+            }
+            self.assertEqual(outputs(), expected)
+
+            admin.write_text("const VALUE: uint = 4u;")
+            handler._build_file(admin)
+            expected["admin/settings.clar"] = "(define-constant VALUE u4)"
+            self.assertEqual(outputs(), expected)
+
+    def test_simple_watcher_handles_absolute_events_for_a_relative_root(self):
+        from stxscript.watcher import start_simple_watcher
+
+        with tempfile.TemporaryDirectory() as directory:
+            src = Path(directory) / "src"
+            source = src / "nested" / "example.stx"
+            source.parent.mkdir(parents=True)
+            source.write_text("const VALUE: uint = 5u;")
+            output = Path(directory) / "build"
+
+            with (
+                patch("stxscript.watcher.Observer") as observer,
+                patch("stxscript.watcher.time.sleep", side_effect=KeyboardInterrupt),
+            ):
+                start_simple_watcher(Path(os.path.relpath(src)), output_dir=output)
+
+            handler = observer.return_value.schedule.call_args.args[0]
+            handler._build_file(source)
+            self.assertEqual(
+                (output / "nested" / "example.clar").read_text(), "(define-constant VALUE u5)"
+            )
+
+
 class TestContractRunnerSetupFailure(unittest.TestCase):
     def test_setup_failures_are_reported_and_suite_continues(self):
         from stxscript.testing import ContractTestCase, TestRunner

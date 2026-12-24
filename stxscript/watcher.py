@@ -20,12 +20,19 @@ from .error_handler import create_helpful_error_message
 class StxScriptWatcher(FileSystemEventHandler):
     """File system event handler for StxScript files"""
 
-    def __init__(self,
-                 output_dir: Optional[Path] = None,
-                 ignore_patterns: List[str] = None,
-                 verbose: bool = False,
-                 on_change: Optional[Callable] = None):
+    def __init__(
+        self,
+        output_dir: Optional[Path] = None,
+        ignore_patterns: List[str] = None,
+        verbose: bool = False,
+        on_change: Optional[Callable] = None,
+        watch_path: Optional[Path] = None,
+    ):
         super().__init__()
+        self.watch_path = None
+        if watch_path is not None:
+            root = watch_path.parent if watch_path.is_file() else watch_path
+            self.watch_path = Path(os.path.abspath(root))
         self.output_dir = output_dir
         self.ignore_patterns = ignore_patterns or [
             "*.clar",
@@ -139,8 +146,11 @@ class StxScriptWatcher(FileSystemEventHandler):
 
         # Determine output path
         if self.output_dir:
-            # Calculate relative path and change extension
-            output_path = self.output_dir / file_path.with_suffix('.clar').name
+            # Watchdog may report an absolute path even when the CLI received a relative root.
+            relative = Path(file_path.name)
+            if self.watch_path is not None:
+                relative = Path(os.path.abspath(file_path)).relative_to(self.watch_path)
+            output_path = self.output_dir / relative.with_suffix(".clar")
             output_path.parent.mkdir(parents=True, exist_ok=True)
 
             # Write output
@@ -184,10 +194,11 @@ class DevelopmentServer:
 
         # Create event handler
         handler = StxScriptWatcher(
+            watch_path=self.watch_path,
             output_dir=self.output_dir,
             ignore_patterns=self.ignore_patterns,
             verbose=self.verbose,
-            on_change=self._handle_file_changes
+            on_change=self._handle_file_changes,
         )
 
         # Set up observer
@@ -249,9 +260,10 @@ class DevelopmentServer:
                     continue
 
                 handler = StxScriptWatcher(
+                    watch_path=self.watch_path,
                     output_dir=self.output_dir,
                     ignore_patterns=self.ignore_patterns,
-                    verbose=False
+                    verbose=False,
                 )
                 handler._build_file(file_path)
                 success_count += 1
@@ -375,9 +387,10 @@ def start_simple_watcher(watch_path: Path,
     """Start simple file watcher (lightweight version)"""
 
     handler = StxScriptWatcher(
+        watch_path=watch_path,
         output_dir=output_dir,
         ignore_patterns=ignore_patterns,
-        verbose=verbose
+        verbose=verbose,
     )
 
     observer = Observer()

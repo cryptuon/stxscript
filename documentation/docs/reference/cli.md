@@ -135,6 +135,10 @@ stxscript watch src/ --output build/ # Specify output
 --ignore PATTERN Patterns to ignore
 ```
 
+With `--output`, the watcher preserves subdirectories relative to the watched directory.
+For example, `stxscript watch src/ --output build/` compiles `src/admin/settings.stx`
+to `build/admin/settings.clar` on both the initial build and later changes.
+
 ## doc
 
 Generate documentation.
