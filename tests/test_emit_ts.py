@@ -24,7 +24,7 @@ def test_emit_ts_nested(tmp_path):
         """
         function hidden(arg: Map<uint, bool>): bool { return true; }
         @readonly
-        function checkRows(rows: list<{ myName: string, data: optional<buffer<12>>, flag: bool, value: int }>): bool {
+        function checkRows(rows: list<{ myName: string<32>, data: optional<buffer<12>>, flag: bool, value: int }>): bool {
             return true;
         }
     """
@@ -69,3 +69,18 @@ def test_emit_ts_preserves_clarity(tmp_path, capsys):
         )
     assert "separate output path" in capsys.readouterr().err
     assert output.read_text() == expected
+
+
+def test_emit_ts_sized_strings(tmp_path):
+    source = tmp_path / "names.stx"
+    source.write_text(
+        "@public function setName(name: string<20>, label: utf8<40>): Response<bool, uint> "
+        "{ return ok(true); }"
+    )
+    output = tmp_path / "names.ts"
+    handle_build_command(
+        create_main_parser().parse_args(["build", str(source), "--emit-ts", str(output)])
+    )
+    ts = output.read_text()
+    assert "args: { name: string; label: string }" in ts
+    assert "functionArgs: [stacks.Cl.stringAscii(args.name), stacks.Cl.stringUtf8(args.label)]" in ts

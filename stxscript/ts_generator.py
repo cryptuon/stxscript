@@ -8,6 +8,7 @@ from .ast_nodes import (
     OptionalType,
     Program,
     SimpleType,
+    StringType,
     TupleType,
     Type,
 )
@@ -18,7 +19,6 @@ _SCALARS = {
     "int": ("bigint", "int"),
     "bool": ("boolean", "bool"),
     "principal": ("string", "principal"),
-    "string": ("string", "stringAscii"),
 }
 
 
@@ -27,6 +27,9 @@ def _argument(node: Type, value: str) -> tuple[str, str]:
     if isinstance(node, SimpleType) and node.name in _SCALARS:
         ts_type, constructor = _SCALARS[node.name]
         return ts_type, f"stacks.Cl.{constructor}({value})"
+    if isinstance(node, StringType):
+        constructor = "stringUtf8" if node.encoding == "utf8" else "stringAscii"
+        return "string", f"stacks.Cl.{constructor}({value})"
     if isinstance(node, BufferType):
         return "Uint8Array", f"stacks.Cl.buffer({value})"
     if isinstance(node, OptionalType):
