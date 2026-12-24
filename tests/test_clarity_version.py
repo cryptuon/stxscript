@@ -74,3 +74,18 @@ def test_clarity_version_allowances():
             StxScriptTranspiler(clarity_version=5).transpile(
                 f"const X = asContract({allowance}(1u), true);"
             )
+
+
+def test_concat_sized_string_parameters():
+    source = (
+        "@readonly function greet(a: string<3>, b: string<4>, c: string<5>): string<12> "
+        "{ return a + b + c; }"
+    )
+    assert StxScriptTranspiler().transpile(source) == (
+        "(define-read-only (greet (a (string-ascii 3)) (b (string-ascii 4)) (c (string-ascii 5)))\n"
+        "  (concat a b c))"
+    )
+    assert StxScriptTranspiler(clarity_version=4).transpile(source) == (
+        "(define-read-only (greet (a (string-ascii 3)) (b (string-ascii 4)) (c (string-ascii 5)))\n"
+        "  (concat (concat a b) c))"
+    )
