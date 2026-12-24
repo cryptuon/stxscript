@@ -409,7 +409,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         if isinstance(expr, BinaryExpression):
             if expr.is_concat:
-                return SimpleType(name="string")
+                return self._concat_type(self.infer_type(expr.left), self.infer_type(expr.right))
             left_type = self.infer_type(expr.left)
             right_type = self.infer_type(expr.right)
 
@@ -666,6 +666,18 @@ class ASTSemanticAnalyzer(ASTVisitor):
             )
 
         return t
+
+    @staticmethod
+    def _concat_type(left: Optional[Type], right: Optional[Type]) -> Optional[StringType]:
+        """Type of `left + right` as a string concat, or None if it is not one."""
+        if not (isinstance(left, StringType) and isinstance(right, StringType)):
+            return None
+        if left.encoding != right.encoding:
+            return None
+        size = None
+        if left.size is not None and right.size is not None:
+            size = left.size + right.size
+        return StringType(encoding=left.encoding, size=size)
 
     def visit_StringType(self, node: StringType) -> None:
         if node.size is None or node.size < 0:
@@ -1032,9 +1044,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
         left_type = self.infer_type(node.left)
         right_type = self.infer_type(node.right)
 
-        if node.operator == "+" and all(
-            isinstance(t, SimpleType) and t.name == "string" for t in (left_type, right_type)
-        ):
+        if node.operator == "+" and self._concat_type(left_type, right_type) is not None:
             node.is_concat = True
             return
 
