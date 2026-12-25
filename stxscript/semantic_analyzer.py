@@ -318,6 +318,12 @@ class ASTSemanticAnalyzer(ASTVisitor):
                 return (self.types_compatible(expected.key_type, actual.key_type) and
                         self.types_compatible(expected.value_type, actual.value_type))
 
+            if isinstance(expected, TupleType):
+                return expected.fields.keys() == actual.fields.keys() and all(
+                    self.types_compatible(field_type, actual.fields[name])
+                    for name, field_type in expected.fields.items()
+                )
+
             if isinstance(expected, StringType):
                 return expected.encoding == actual.encoding and (
                     expected.size is None or actual.size is None or actual.size <= expected.size
@@ -383,7 +389,13 @@ class ASTSemanticAnalyzer(ASTVisitor):
             return ListType(element_type=SimpleType(name="unknown"))
 
         if isinstance(expr, TupleLiteral):
-            fields = {k: self.infer_type(v) for k, v in expr.fields.items()}
+            target = self.resolve_type_alias(expected)
+            fields = {
+                k: self.infer_type(
+                    v, target.fields.get(k) if isinstance(target, TupleType) else None
+                )
+                for k, v in expr.fields.items()
+            }
             return TupleType(fields=fields)
 
         if isinstance(expr, SomeExpression):
@@ -453,6 +465,15 @@ class ASTSemanticAnalyzer(ASTVisitor):
                 symbol = self.symbols.lookup(callee_name)
                 if symbol and symbol.return_type:
                     return symbol.return_type
+            return None
+
+        if isinstance(expr, ContractCallExpression):
+            declaration = self.defined_maps.get(expr.contract)
+            if declaration is not None:
+                if expr.method == "get":
+                    return OptionalType(value_type=declaration.value_type)
+                if expr.method in ("has", "set", "insert", "delete"):
+                    return SimpleType(name="bool")
             return None
 
         if isinstance(expr, MethodCallExpression):
@@ -1144,10 +1165,53 @@ class ASTSemanticAnalyzer(ASTVisitor):
             for arg in node.arguments:
                 self.visit(arg)
 
-    def visit_ContractCallExpression(self, node: ContractCallExpression):
-        """Analyze contract call."""
-        for arg in node.arguments:
+    def _validate_map_operation(self, name: str, method: str, arguments: List[Node], node: Node):
+        """Visit arguments and check operations on declared maps."""
+        for arg in arguments:
             self.visit(arg)
+
+        declaration = self.defined_maps.get(name)
+        if declaration is None:
+            return
+
+        if method in ("get", "has", "delete"):
+            expected = [("key", declaration.key_type)]
+        elif method in ("set", "insert", "update"):
+            expected = [("key", declaration.key_type), ("value", declaration.value_type)]
+        else:
+            return
+
+        if len(arguments) != len(expected):
+            self.error(
+                f"Map '{name}'.{method} expects {len(expected)} argument(s), got {len(arguments)}",
+                node,
+            )
+
+        for (role, expected_type), arg in zip(expected, arguments):
+            actual_type = self.infer_type(arg, self.resolve_type_alias(expected_type))
+            if not self.types_compatible(expected_type, actual_type):
+                self.error(
+                    f"Map '{name}'.{method} {role}: expected {self.get_type_name(expected_type)}, "
+                    f"got {self.get_type_name(actual_type)}",
+                    arg,
+                )
+
+    def visit_MapInsert(self, node: MapInsert):
+        self._validate_map_operation(node.map_name, "insert", [node.key, node.value], node)
+
+    def visit_MapUpdate(self, node: MapUpdate):
+        self._validate_map_operation(node.map_name, "update", [node.key, node.value], node)
+
+    def visit_MapDelete(self, node: MapDelete):
+        self._validate_map_operation(node.map_name, "delete", [node.key], node)
+
+    def visit_ContractCallExpression(self, node: ContractCallExpression):
+        """Analyze contract calls, including supported calls on declared maps."""
+        if node.method in ("get", "has", "delete", "set", "insert"):
+            self._validate_map_operation(node.contract, node.method, node.arguments, node)
+        else:
+            for arg in node.arguments:
+                self.visit(arg)
 
     def visit_MethodCallExpression(self, node: MethodCallExpression):
         """Analyze method call."""
