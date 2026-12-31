@@ -290,11 +290,113 @@ class TestSemanticAnalyzer(unittest.TestCase):
         self.assert_no_errors(code)
 
     def test_map_operations_valid(self):
-        """Map declarations should work correctly."""
+        """Map calls and dedicated statements should preserve Clarity output."""
         code = """
-        map balances<principal, uint>;
+        map scores<uint, uint>;
+        function check(key: uint, value: uint): bool {
+            scores.set(key, value);
+            scores.insert(key, value);
+            scores.update(key, value);
+            scores.delete(key);
+            scores.get(key);
+            return scores.has(key);
+        }
+        """
+        self.assertEqual(
+            self.transpiler.transpile(code).strip(),
+            "(define-map scores uint uint)\n\n"
+            "(define-private (check (key uint) (value uint))\n"
+            "  (begin\n"
+            "  (map-set scores key value)\n"
+            "  (map-insert scores key value)\n"
+            "  (map-set scores key value)\n"
+            "  (map-delete scores key)\n"
+            "  (map-get? scores key)\n"
+            "  (is-some (map-get? scores key))\n"
+            "  ))",
+        )
+
+    def test_map_get_infers_value_type(self):
+        code = """
+        map scores<uint, uint>;
+        function check(key: uint, amount: uint): bool {
+            return scores.set(key, (scores.get(key) ?? 0u) + amount);
+        }
+        """
+        self.assertIn(
+            "(map-set scores key (+ (default-to u0 (map-get? scores key)) amount))",
+            self.transpiler.transpile(code),
+        )
+        self.assert_error_contains(
+            code.replace("(scores.get(key) ?? 0u) + amount", "scores.has(key)"),
+            "Map 'scores'.set value: expected uint, got bool",
+        )
+
+    def test_map_wrong_key_type(self):
+        for method, args in [
+            ("get", "true"),
+            ("has", "true"),
+            ("delete", "true"),
+            ("set", "true, 2u"),
+            ("insert", "true, 2u"),
+            ("update", "true, 2u"),
+        ]:
+            with self.subTest(method=method):
+                code = (
+                    f"map scores<uint, uint>; function check(): bool {{ scores.{method}({args}); }}"
+                )
+                self.assert_error_contains(
+                    code, f"Map 'scores'.{method} key: expected uint, got bool"
+                )
+
+    def test_map_wrong_value_type(self):
+        for method in ("set", "insert", "update"):
+            with self.subTest(method=method):
+                code = f"map scores<uint, uint>; function check(): bool {{ scores.{method}(1u, true); }}"
+                self.assert_error_contains(
+                    code, f"Map 'scores'.{method} value: expected uint, got bool"
+                )
+
+    def test_map_expression_argument_counts(self):
+        for method, count, args in [
+            ("get", 1, ""),
+            ("get", 1, "1u, 2u"),
+            ("has", 1, ""),
+            ("delete", 1, "1u, 2u"),
+            ("set", 2, "1u"),
+            ("insert", 2, "1u, 2u, 3u"),
+        ]:
+            with self.subTest(method=method, args=args):
+                code = f"map scores<uint, uint>; function check(): bool {{ return scores.{method}({args}); }}"
+                self.assert_error_contains(code, f"Map 'scores'.{method} expects {count} argument")
+
+    def test_map_expression_insert_and_delete_types(self):
+        for method, args, role in [
+            ("insert", "1u, true", "value"),
+            ("delete", "true", "key"),
+        ]:
+            with self.subTest(method=method):
+                code = f"map scores<uint, uint>; function check(): bool {{ return scores.{method}({args}); }}"
+                self.assert_error_contains(
+                    code, f"Map 'scores'.{method} {role}: expected uint, got bool"
+                )
+
+    def test_map_tuple_value(self):
+        code = """
+        map scores<uint, { amount: uint, active: bool }>;
+        function check(): bool {
+            return scores.set(1u, { amount: 2u, active: true });
+        }
         """
         self.assert_no_errors(code)
+        self.assert_error_contains(
+            code.replace("amount: 2u", "amount: false"),
+            "Map 'scores'.set value: expected",
+        )
+
+    def test_same_method_on_other_contract_unaffected(self):
+        code = "map scores<uint, uint>; function check(): bool { return Other.get(true, 1u); }"
+        self.assertIn("(contract-call? .Other get true u1)", self.transpiler.transpile(code))
 
     def test_lambda_valid(self):
         """Lambda expressions should be analyzed correctly."""

@@ -23,6 +23,9 @@ describes the project as it stands.
 
 ### Fixed
 
+- Declared maps now report incorrect argument counts and incompatible keys or
+  values before Clarity generation. For example, `scores.set(1u, true)` on
+  `map scores<uint, uint>` reports `expected uint, got bool` (#63).
 - Trait methods must return a `Response`; a missing or non-response return
   type is a compile error instead of emitting `bool` or invalid Clarity (#79).
 - `stxscript fmt` changes whitespace only and refuses unsafe rewrites (#42).
