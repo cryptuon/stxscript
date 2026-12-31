@@ -1166,16 +1166,19 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         if node.property == "length":
             receiver = self.resolve_type_alias(self.infer_type(node.object))
-            node.is_sequence_length = isinstance(receiver, ListType) or (
-                isinstance(receiver, SimpleType) and receiver.name == "string"
-            )
+            node.is_sequence_length = isinstance(receiver, (ListType, StringType))
 
     def visit_IndexExpression(self, node: IndexExpression):
         """Analyze index access."""
         self.visit(node.object)
         self.visit(node.index)
-        if isinstance(node.index, IntegerLiteral) and node.index.value < 0:
-            self.error("List index must be non-negative", node.index)
+        if isinstance(node.index, IntegerLiteral):
+            if node.index.value < 0:
+                self.error("List index must be non-negative", node.index)
+        else:
+            index_type = self.resolve_type_alias(self.infer_type(node.index))
+            if isinstance(index_type, SimpleType) and index_type.name == "int":
+                self.error("List index must be a uint (element-at? takes a uint index)", node.index)
 
     def visit_NullishCoalescing(self, node: NullishCoalescing):
         """Analyze nullish coalescing."""

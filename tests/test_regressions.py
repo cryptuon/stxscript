@@ -104,6 +104,13 @@ class TestBoundedLists(unittest.TestCase):
         with self.assertRaisesRegex(SemanticError, "non-negative"):
             StxScriptTranspiler().transpile(code)
 
+    def test_non_literal_index_must_be_uint(self):
+        ok = "function at(xs: list<uint, 2>, i: uint): optional<uint> { return xs[i]; }"
+        self.assertIn("(element-at? xs i)", StxScriptTranspiler().transpile(ok))
+        bad = "function at(xs: list<uint, 2>, i: int): optional<uint> { return xs[i]; }"
+        with self.assertRaisesRegex(SemanticError, "must be a uint"):
+            StxScriptTranspiler().transpile(bad)
+
     def test_length_respects_receiver_type(self):
         code = """
         function size(): uint { return "abc".length; }
