@@ -200,7 +200,10 @@ while (condition) {
 
 | StxScript | Clarity |
 |-----------|---------|
-| `value!` | `(unwrap-panic value)` |
+| `value!`, `unwrapPanic(value)` | `(unwrap-panic value)` |
+| `unwrap!(value, fallback)` | `(unwrap! value fallback)` |
+| `unwrapErr(resp, fallback)` | `(unwrap-err! resp fallback)` |
+| `isSome(x)`, `isNone(x)`, `isOk(r)`, `isErr(r)` | `(is-some x)`, `(is-none x)`, `(is-ok r)`, `(is-err r)` |
 | `value ?? default` | `(default-to default value)` |
 | `try!(expr)` | `(try! expr)` |
 
