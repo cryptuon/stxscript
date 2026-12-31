@@ -225,7 +225,7 @@ class TestClarityTypes(unittest.TestCase):
 
     def test_list_type(self):
         """List types should be properly formatted."""
-        code = "let nums: list<int> = [1, 2, 3];"
+        code = "let nums: list<int, 3> = [1, 2, 3];"
         result = self.transpiler.transpile(code)
 
         self.assertIn("list", result)

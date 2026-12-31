@@ -97,7 +97,7 @@ Construct by construct:
 | `match` | arms are dropped | 🚧 in progress |
 | generic type parameters | lowered to `int` | 🚧 in progress ([#12](https://github.com/cryptuon/stxscript/issues/12)) |
 | `string<N>`, `utf8<N>` | `(string-ascii N)`, `(string-utf8 N)`; bare `string` is rejected | ✅ works ([#16](https://github.com/cryptuon/stxscript/issues/16)) |
-| `list<T>` | needs a max length | 🚧 in progress ([#17](https://github.com/cryptuon/stxscript/issues/17)) |
+| `list<T, N>` | `(list N T)`; a list without a maximum length is rejected | ✅ works ([#17](https://github.com/cryptuon/stxscript/issues/17)) |
 | `contract-caller`, `block-height`, `stx-transfer?` | other Stacks built-ins | 📋 planned |
 
 ## Example
@@ -240,8 +240,7 @@ StxScript compiles a growing subset of Clarity. Being specific about what it doe
   - an `if` without `else` followed by more statements does not return early (Clarity has no early return; this needs `asserts!`);
   - `for`/`while` lower to `fold` over an inline `lambda`, which Clarity does not have;
   - `match` keeps only the subject and drops the arms;
-  - generic type parameters are lowered to `int`;
-  - `list<T>` emits `(list T)` without the maximum length Clarity requires.
+  - generic type parameters are lowered to `int`.
 - **Almost no Stacks built-ins yet.** Only `this` (compiled to `tx-sender`) is exposed; `contract-caller`, `block-height`/`stacks-block-height`, `stx-transfer?` and similar are not, so most real token contracts still need hand-written Clarity ([#8](https://github.com/cryptuon/stxscript/issues/8)). Output targets an explicit Clarity version (`--clarity-version`, 4, 5 or 6, default 6), and a small set of newer built-ins is exposed and gated by version (for example `restrictAssets`, `asContract`, `ed25519Verify`, `verifyMerkleProof`); using one above the target version is a compile error.
 - **Output review is on you.** StxScript does not replace an audit. Treat the generated `.clar` as the source of truth, and run `clarinet check` and your tests on it.
 - **Not a formal verifier.** StxScript performs static type checking and linting; it does not prove functional correctness.

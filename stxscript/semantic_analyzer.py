@@ -255,7 +255,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
             return "buffer"
         if isinstance(t, ListType):
             elem = self.get_type_name(t.element_type)
-            return f"list<{elem}>"
+            return f"list<{elem}, {t.max_len}>"
         if isinstance(t, OptionalType):
             val = self.get_type_name(t.value_type)
             return f"optional<{val}>"
@@ -305,7 +305,9 @@ class ASTSemanticAnalyzer(ASTVisitor):
                 return exp_name == act_name
 
             if isinstance(expected, ListType):
-                return self.types_compatible(expected.element_type, actual.element_type)
+                return actual.max_len <= expected.max_len and self.types_compatible(
+                    expected.element_type, actual.element_type
+                )
 
             if isinstance(expected, OptionalType):
                 return self.types_compatible(expected.value_type, actual.value_type)
@@ -385,7 +387,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
                 if target:
                     for element in expr.elements[1:]:
                         self.infer_type(element, target)
-                return ListType(element_type=elem_type)
+                return ListType(element_type=elem_type, max_len=len(expr.elements))
             return ListType(element_type=SimpleType(name="unknown"))
 
         if isinstance(expr, TupleLiteral):
@@ -485,13 +487,15 @@ class ASTSemanticAnalyzer(ASTVisitor):
             return None
 
         if isinstance(expr, MemberExpression):
-            obj_type = self.infer_type(expr.object)
+            if expr.is_sequence_length:
+                return SimpleType(name="uint")
+            obj_type = self.resolve_type_alias(self.infer_type(expr.object))
             if isinstance(obj_type, TupleType) and expr.property in obj_type.fields:
                 return obj_type.fields[expr.property]
             return None
 
         if isinstance(expr, IndexExpression):
-            obj_type = self.infer_type(expr.object)
+            obj_type = self.resolve_type_alias(self.infer_type(expr.object))
             if isinstance(obj_type, ListType):
                 return OptionalType(value_type=obj_type.element_type)
             return None
@@ -666,7 +670,8 @@ class ASTSemanticAnalyzer(ASTVisitor):
         if isinstance(t, ListType):
             return ListType(
                 name=t.name,
-                element_type=self.resolve_type_alias(t.element_type)
+                max_len=t.max_len,
+                element_type=self.resolve_type_alias(t.element_type),
             )
         if isinstance(t, OptionalType):
             return OptionalType(
@@ -1223,10 +1228,21 @@ class ASTSemanticAnalyzer(ASTVisitor):
         """Analyze member access."""
         self.visit(node.object)
 
+        if node.property == "length":
+            receiver = self.resolve_type_alias(self.infer_type(node.object))
+            node.is_sequence_length = isinstance(receiver, (ListType, StringType))
+
     def visit_IndexExpression(self, node: IndexExpression):
         """Analyze index access."""
         self.visit(node.object)
         self.visit(node.index)
+        if isinstance(node.index, IntegerLiteral):
+            if node.index.value < 0:
+                self.error("List index must be non-negative", node.index)
+        else:
+            index_type = self.resolve_type_alias(self.infer_type(node.index))
+            if isinstance(index_type, SimpleType) and index_type.name == "int":
+                self.error("List index must be a uint (element-at? takes a uint index)", node.index)
 
     def visit_NullishCoalescing(self, node: NullishCoalescing):
         """Analyze nullish coalescing."""

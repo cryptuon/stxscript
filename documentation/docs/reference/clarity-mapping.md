@@ -40,7 +40,7 @@ function add(a: uint, b: uint): uint { }
 | `buffer<N>` | `(buff N)` |
 | `Optional<T>` | `(optional T)` |
 | `Response<T, E>` | `(response T E)` |
-| `List<T>` | `(list N T)` |
+| `list<T, N>` | `(list N T)` |
 | `{ a: T, b: U }` | `{ a: T, b: U }` |
 
 ## Literals

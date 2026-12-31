@@ -24,7 +24,7 @@ def test_emit_ts_nested(tmp_path):
         """
         function hidden(arg: Map<uint, bool>): bool { return true; }
         @readonly
-        function checkRows(rows: list<{ myName: string<32>, data: optional<buffer<12>>, flag: bool, value: int }>): bool {
+        function checkRows(rows: list<{ myName: string<32>, data: optional<buffer<12>>, flag: bool, value: int }, 8>): bool {
             return true;
         }
     """

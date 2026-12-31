@@ -157,7 +157,7 @@ let active: bool = true;         // Boolean
 let owner: principal = tx-sender; // Principal (address)
 
 // Complex types
-let numbers: List<uint> = [1u, 2u, 3u];
+let numbers: list<uint, 10> = [1u, 2u, 3u];
 let user: { name: string, balance: uint } = { name: "Alice", balance: 100u };
 let maybe: Optional<uint> = some(42u);
 let result: Response<bool, uint> = ok(true);

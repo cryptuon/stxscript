@@ -61,7 +61,7 @@ class TestSizedStrings(unittest.TestCase):
     def test_oversized_literals(self):
         for source in [
             'let s: string<2> = "abc";',
-            'let names: list<string<2>> = ["ab", "long"];',
+            'let names: list<string<2>, 2> = ["ab", "long"];',
             'const S: utf8<1> = "世界";',
             'function f(): utf8<1> { return "Hi"; }',
             'let s: string<1> = ""; function f(): bool { s = "ab"; return true; }',
