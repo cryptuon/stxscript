@@ -209,6 +209,7 @@ class ASTSemanticAnalyzer(ASTVisitor):
         self.current_function: Optional[FunctionDeclaration] = None
         self.current_class: Optional[ClassDeclaration] = None
         self.has_returned: bool = False  # Track if current block has returned
+        self._tail_blocks: Set[int] = set()  # ids of blocks whose last statement is the function value
         self.defined_traits: Dict[str, TraitDeclaration] = {}
         self.defined_maps: Dict[str, MapDeclaration] = {}
 
@@ -745,6 +746,9 @@ class ASTSemanticAnalyzer(ASTVisitor):
 
         # Visit body
         if node.body:
+            # The function body is in tail position: its last statement is the
+            # function's value. Nested blocks inherit that through a final if.
+            self._tail_blocks.add(id(node.body))
             self.visit(node.body)
 
         # Check for missing return (Phase B)
@@ -905,12 +909,40 @@ class ASTSemanticAnalyzer(ASTVisitor):
     # VISIT METHODS - STATEMENTS
     # =========================================================================
 
+    def _contains_return(self, node: Optional[Node]) -> bool:
+        if isinstance(node, Block):
+            return any(self._contains_return(stmt) for stmt in node.statements)
+        if isinstance(node, IfStatement):
+            return self._contains_return(node.then_block) or self._contains_return(node.else_block)
+        if isinstance(node, (ForStatement, WhileStatement)):
+            return self._contains_return(node.body)
+        return isinstance(node, ReturnStatement)
+
     def visit_Block(self, node: Block):
         """Analyze block of statements."""
         for stmt in node.statements:
             if self.has_returned:
                 self.warning("Unreachable code after return statement", stmt)
                 break
+            if isinstance(stmt, IfStatement):
+                is_tail = id(node) in self._tail_blocks and stmt is node.statements[-1]
+                branch = stmt
+                while True:
+                    if is_tail:
+                        self._tail_blocks.add(id(branch.then_block))
+                        if isinstance(branch.else_block, Block):
+                            self._tail_blocks.add(id(branch.else_block))
+                    if not isinstance(branch.else_block, IfStatement):
+                        break
+                    branch = branch.else_block
+                if branch.else_block is None:
+                    if is_tail:
+                        self.error("A final if requires an else branch", branch)
+                    elif branch.guard_error() is None and self._contains_return(branch.then_block):
+                        self.error(
+                            "An if without else can only return early with a single return err(...);",
+                            branch,
+                        )
             self.visit(stmt)
 
     def visit_AssignmentStatement(self, node: AssignmentStatement):
