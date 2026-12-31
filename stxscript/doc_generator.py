@@ -5,6 +5,8 @@ Automatically generates documentation from StxScript source code
 
 import re
 import os
+import html
+from urllib.parse import quote
 import json
 from pathlib import Path
 from typing import List, Dict, Optional, Any, Set
@@ -14,6 +16,11 @@ from lark import Tree, Token, Lark
 from lark.visitors import Interpreter
 
 from .transpiler import StxScriptTranspiler
+
+
+def _esc(value: Any) -> str:
+    """Escape a source-derived value for HTML text or attribute context."""
+    return html.escape(str(value), quote=True)
 
 
 @dataclass
@@ -537,7 +544,8 @@ class DocumentationGenerator:
     def _create_html_index(self, documentation_data: List[DocumentationData]) -> str:
         """Create HTML index page"""
         contracts_list = '\n'.join([
-            f'<li><a href="{doc.name}.html">{doc.name}</a> - {doc.description or "No description"}</li>'
+            f'<li><a href="{_esc(quote(doc.name + ".html", safe=""))}">{_esc(doc.name)}</a>'
+            f' - {_esc(doc.description or "No description")}</li>'
             for doc in documentation_data
         ])
 
@@ -579,7 +587,7 @@ class DocumentationGenerator:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{doc_data.name} - StxScript Documentation</title>
+    <title>{_esc(doc_data.name)} - StxScript Documentation</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -588,9 +596,9 @@ class DocumentationGenerator:
     </nav>
 
     <header>
-        <h1>📄 {doc_data.name}</h1>
-        <p>{doc_data.description or 'No description available.'}</p>
-        <p><small>Source: {doc_data.source_file}</small></p>
+        <h1>📄 {_esc(doc_data.name)}</h1>
+        <p>{_esc(doc_data.description or 'No description available.')}</p>
+        <p><small>Source: {_esc(doc_data.source_file)}</small></p>
     </header>
 
     <main>
@@ -648,24 +656,24 @@ class DocumentationGenerator:
     def _create_function_html(self, func: DocFunction) -> str:
         """Create HTML for a single function"""
         params_html = ", ".join([
-            f"<span class='param'>{p['name']}: <span class='type'>{p['type']}</span></span>"
+            f"<span class='param'>{_esc(p['name'])}: <span class='type'>{_esc(p['type'])}</span></span>"
             for p in func.parameters
         ])
 
-        return_html = f" → <span class='type'>{func.return_type}</span>" if func.return_type else ""
+        return_html = f" → <span class='type'>{_esc(func.return_type)}</span>" if func.return_type else ""
 
         examples_html = ""
         if func.examples:
-            examples_html = "<h4>Examples:</h4><pre><code>" + "\n".join(func.examples) + "</code></pre>"
+            examples_html = "<h4>Examples:</h4><pre><code>" + _esc("\n".join(func.examples)) + "</code></pre>"
 
         return f"""
         <div class="function">
-            <h3>⚡ {func.name}</h3>
+            <h3>⚡ {_esc(func.name)}</h3>
             <p class="signature">
-                <code>{func.name}({params_html}){return_html}</code>
-                <span class="access {func.access}">{func.access}</span>
+                <code>{_esc(func.name)}({params_html}){return_html}</code>
+                <span class="access {_esc(func.access)}">{_esc(func.access)}</span>
             </p>
-            <p>{func.description or 'No description available.'}</p>
+            <p>{_esc(func.description or 'No description available.')}</p>
             {examples_html}
         </div>
         """
@@ -678,9 +686,9 @@ class DocumentationGenerator:
         variables_html = "\n".join([
             f"""
             <div class="variable">
-                <h3>📦 {var.name}</h3>
-                <p class="type">Type: <span class="type">{var.type}</span></p>
-                <p>{var.description or 'No description available.'}</p>
+                <h3>📦 {_esc(var.name)}</h3>
+                <p class="type">Type: <span class="type">{_esc(var.type)}</span></p>
+                <p>{_esc(var.description or 'No description available.')}</p>
             </div>
             """ for var in variables
         ])
@@ -700,11 +708,11 @@ class DocumentationGenerator:
         maps_html = "\n".join([
             f"""
             <div class="map">
-                <h3>🗺️ {map_item.name}</h3>
+                <h3>🗺️ {_esc(map_item.name)}</h3>
                 <p class="signature">
-                    <code>map {map_item.name}&lt;{map_item.key_type}, {map_item.value_type}&gt;</code>
+                    <code>map {_esc(map_item.name)}&lt;{_esc(map_item.key_type)}, {_esc(map_item.value_type)}&gt;</code>
                 </p>
-                <p>{map_item.description or 'No description available.'}</p>
+                <p>{_esc(map_item.description or 'No description available.')}</p>
             </div>
             """ for map_item in maps
         ])
