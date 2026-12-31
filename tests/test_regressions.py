@@ -129,6 +129,27 @@ class TestIfGuards(unittest.TestCase):
                     ["An if without else can only return early with a single return err(...);"],
                 )
 
+    def test_nested_side_effect_if_is_not_a_final_if(self):
+        code = """
+        let t: uint = 0u;
+        function f(a: bool, b: bool): Response<bool, uint> {
+            if (a) { if (b) { t = 1u; } } else { t = 2u; }
+            return ok(true);
+        }
+        """
+        self.assertIn("(var-set t u1)", StxScriptTranspiler().transpile(code))
+
+    def test_final_if_in_tail_branch_requires_else(self):
+        code = """
+        function f(a: bool, b: bool): uint {
+            if (a) { if (b) { return 1u; } } else { return 2u; }
+        }
+        """
+        with self.assertRaises(SemanticError) as caught:
+            StxScriptTranspiler().transpile(code)
+        messages = [error.message for error in caught.exception.errors]
+        self.assertIn("A final if requires an else branch", messages)
+
     def test_final_if_requires_else(self):
         code = "function f(b: bool): uint { if (b) { return 1u; } }"
         with self.assertRaises(SemanticError) as caught:
